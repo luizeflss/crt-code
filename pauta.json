@@ -5,10 +5,10 @@
     "series": {
       "quiz": { "rotulo": "QUIZ", "proximo_numero": 2 },
       "bug_hunt": { "rotulo": "BUG", "proximo_numero": 2 },
-      "saida_misteriosa": { "rotulo": "SAÍDA", "proximo_numero": 1 },
+      "saida_misteriosa": { "rotulo": "SAÍDA", "proximo_numero": 2 },
       "antes_depois": { "rotulo": "TURBO", "proximo_numero": 1 }
     },
-    "letras_corretas_usadas": ["B", "C", "A", "D", "C", "A"],
+    "letras_corretas_usadas": ["B", "C", "A", "D", "C", "A", "B"],
     "ja_produzidos_formato_antigo": [
       { "fonte": "LeetCode 242 - Valid Anagram", "formato": "quiz", "letra_correta": "C", "duracao_s": 60 }
     ],
@@ -296,7 +296,7 @@
       "fonte": { "tipo": "python", "nome": "[[0]*3]*3" },
       "dificuldade": "facil",
       "ideia": "g = [[0]*3]*3; g[0][0] = 1; print(g) -> [[1, 0, 0], [1, 0, 0], [1, 0, 0]].",
-      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+      "letra_correta": "B", "numero": 1, "status": "produzido", "produzido_em": "2026-11-15", "postado_em": null
     },
     {
       "id": "saida-lambda-no-loop",

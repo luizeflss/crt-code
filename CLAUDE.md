@@ -36,9 +36,11 @@ O `docs/model.md` (Prompt Mestre v3) ainda descreve vídeos de 60,0 s com "LEETC
    5. os testes dão PASSOU.
 
    Usa 1 rodada só, com investigação, em vez de 2 rodadas.
-3. **Saída misteriosa**: "o que este código imprime?", com 4 saídas como opções.
-   - O trace variável por variável é o destaque.
-   - No final, o console imprime a saída real.
+3. **Saída misteriosa** (pronto; skill `crt-saida-misteriosa`): "o que este código imprime?", com 4 saídas como opções. O vídeo segue esta ordem:
+   1. trace variável por variável: ponteiro na linha, zoom e variáveis no console;
+   2. as 3 erradas são riscadas;
+   3. o programa roda de verdade e acende a certa (PASSOU);
+   4. lição com a linha corrigida.
 4. **Antes e depois**: a versão lenta contra a rápida, com um cronômetro no console que mostra **tempos medidos de verdade**.
 
 "Erros de iniciante" é um **tema de série**, não um formato: entra em qualquer um dos quatro. Na pauta, é o campo `tema_serie`.
@@ -46,7 +48,8 @@ O `docs/model.md` (Prompt Mestre v3) ainda descreve vídeos de 60,0 s com "LEETC
 ## Estrutura do repositório
 ```
 CLAUDE.md                        # este arquivo
-.claude/skills/<nome>/SKILL.md   # skills: crt-nucleo, crt-quiz, crt-bug-hunt, crt-narracao, crt-pauta
+.claude/skills/<nome>/SKILL.md   # skills: crt-nucleo, crt-quiz, crt-bug-hunt, crt-saida-misteriosa, crt-narracao, crt-pauta
+engine/regressao.py              # confere que mudanças no motor não alteram os vídeos de referência
 engine/gerar_video_crt.py        # motor (genérico; lê o conteúdo de conteudos/<id>.py)
 engine/encaixar_narracao.py      # WAV do AI Studio -> TEMPOS/NARRACAO no conteúdo
 engine/pauta.py                  # lê/atualiza o pauta.json (proximo, iniciar, produzido, postado)
@@ -87,9 +90,14 @@ requirements.txt
 - O motor procura a fonte ao lado do script (`engine/`).
 
 ## Arquivo de conteúdo (`conteudos/<id>.py`)
-O motor é genérico e escolhe o formato por `META["formato"]`. Fazer um vídeo novo = escrever um arquivo destes. Modelos: `conteudos/quiz-two-sum.py` (quiz) e `conteudos/bug-running-sum.py` (bug hunt). Os campos abaixo são os do quiz; os do bug hunt estão na skill `crt-bug-hunt`.
+O motor é genérico e escolhe o formato por `META["formato"]`. Fazer um vídeo novo = escrever um arquivo destes. Modelos:
+- `conteudos/quiz-two-sum.py` (quiz);
+- `conteudos/bug-running-sum.py` (bug hunt);
+- `conteudos/saida-grade-copiada.py` (saída misteriosa).
 
-Ao mexer no motor, rode `engine/regressao.py` em cada vídeo de referência (`quiz-two-sum`, `bug-running-sum`). Os hashes de frames, CRT e áudio não podem mudar (ver a skill `crt-nucleo`).
+Os campos abaixo são os do quiz; os dos outros formatos estão na skill de cada um.
+
+Ao mexer no motor, rode `engine/regressao.py` em cada vídeo de referência (`quiz-two-sum`, `bug-running-sum`, `saida-grade-copiada`). Os hashes de frames, CRT e áudio não podem mudar (ver a skill `crt-nucleo`).
 
 Campos:
 - `META`: `id`, `formato`, `serie`, `numero`, `titulo`, `dificuldade` e `fonte`.
@@ -182,7 +190,7 @@ Abertura e fim:
 - [x] 3. Skills `crt-nucleo`, `crt-quiz`, `crt-narracao`, `crt-pauta`, mais `encaixar_narracao.py` e `pauta.py`. O encaixe foi validado com WAV sintético e com o 1º WAV real (QUIZ #01).
 - [ ] 4. Um formato por vez, cada um com motor, skill e 1 vídeo de teste:
   - [x] bug hunt (`bug-running-sum`, BUG #01);
-  - [ ] saída misteriosa;
+  - [x] saída misteriosa (`saida-grade-copiada`, SAÍDA #01);
   - [ ] antes e depois.
 
 Mostre o resultado de cada passo ao usuário antes de seguir para o próximo.

@@ -119,6 +119,20 @@ elif FORMATO == "bug_hunt":
     for _k in ETAPAS:
         assert len(_C["RESOLUCAO"][_k]) == _n.get(_k, 1), f"RESOLUCAO[{_k!r}] precisa de {_n.get(_k, 1)} fala(s)"
     assert 1 <= len(SUSPEITAS) <= 3, "de 1 a 3 suspeitos"
+elif FORMATO == "saida_misteriosa":
+    # programa curto + 4 saídas; etapas: passos do trace -> eliminação -> revela -> lição
+    OPTIONS, ORDEM = {}, []
+    CODIGO = _C["CODIGO"]
+    OPCOES, CORRETA = _C["OPCOES"], _C["CORRETA"]
+    PASSOS, ELIMINA, RODAR = _C["PASSOS"], _C["ELIMINA"], _C["RODAR"]
+    LICAO = _C.get("LICAO")
+    TRACE_CMD = _C.get("TRACE_CMD", "trace " + RODAR["cmd"].split()[-1])
+    ETAPAS = [f"passo{i + 1}" for i in range(len(PASSOS))] + ["elimina", "revela"] + (["licao"] if LICAO else [])
+    assert sorted(OPCOES) == LETTERS and CORRETA in LETTERS, "OPCOES precisa de A, B, C e D"
+    assert sorted(ELIMINA + [CORRETA]) == LETTERS, "ELIMINA = as 3 letras erradas"
+    assert 2 <= len(PASSOS) <= 4, "de 2 a 4 passos no trace"
+    for _k in ETAPAS:
+        assert len(_C["RESOLUCAO"][_k]) == 1, f"RESOLUCAO[{_k!r}] precisa de 1 fala"
 else:
     sys.exit(f"formato ainda não suportado pelo motor: {FORMATO}")
 for _k in ETAPAS:
@@ -166,9 +180,12 @@ BLOCOS_T = [(_k, round(TEMPOS[_first[_k]][0] - 0.30, 3)) for _k in ETAPAS]
 if FORMATO == "quiz":
     RES_FALAS = {L: _first[L] + 1 for L in ORDEM}
     FINAL_RES = ORDEM[-1]
-else:
+elif FORMATO == "bug_hunt":
     RES_FALAS = {"teste": _first["teste"], "fix": _first["fix"] + 1}
     FINAL_RES = "fix"
+else:
+    RES_FALAS = {"revela": _first["revela"]}
+    FINAL_RES = "revela"
 RES = {k: _C.get("RES_T", {}).get(k, round(TEMPOS[i][1] - RES_LEAD, 3)) for k, i in RES_FALAS.items()}
 RESOLVE = BLOCOS_T if FORMATO == "quiz" else []
 for _L in ORDEM:
@@ -322,6 +339,7 @@ def make_icon(cw, ch, width=624.0):
 
 LOG_TXT0 = 10                                        # "[ LOG ] > " ocupa 10 colunas
 GUT = 3                                              # bug hunt: número da linha na margem (" 1 ")
+GUT_S = 2                                            # saída misteriosa: ponteiro de execução ("> ")
 GAPS = dict(hdr=1.5, opt=1.0, prompt=1.2, log=1.2)   # pesos das folgas verticais
 
 
@@ -339,6 +357,21 @@ def compute_layout():
             40)
         rows = len(HEADER) + 1 + len(CODIGO) + PROMPT_ROWS + 3
         W_ef = W_av - 16                      # o glifo do VT323 passa um pouco da célula
+        cw = min(W_ef / need_cols, H_av / (2 * (rows + 1.7)), 22.0)
+        return dict(cw=cw, ch=2 * cw, cols=int(W_ef / cw + 1e-6))
+    if FORMATO == "saida_misteriosa":
+        vars_ = [l for p in PASSOS for l in p["vars"]]
+        con = ["> " + TRACE_CMD, "> " + RODAR["cmd"], "-> " + OPCOES[CORRETA]] + \
+              (["> " + LICAO["correcao"], "-> " + LICAO["saida"]] if LICAO else [])
+        need_cols = max(
+            max(len(l) for l in CODIGO) + GUT_S,
+            max(len(o) for o in OPCOES.values()) + 3,
+            max(len(t) for t, _ in HEADER if set(t) != {"="}),
+            max(len(l) for l in con),
+            max([len(l) + 2 for l in vars_] or [0]),
+            40)
+        rows = len(HEADER) + len(CODIGO) + 4 + PROMPT_ROWS + 3
+        W_ef = W_av - 16
         cw = min(W_ef / need_cols, H_av / (2 * (rows + 1.7)), 22.0)
         return dict(cw=cw, ch=2 * cw, cols=int(W_ef / cw + 1e-6))
     need_cols = max(
@@ -368,7 +401,7 @@ def build_timeline(cols_code):
         hdr.append((sp, lvl))
         t = sp.end + 0.05
     tl["header"] = hdr
-    (corpo_bug if FORMATO == "bug_hunt" else corpo_quiz)(tl, cols_code, rng)
+    {"bug_hunt": corpo_bug, "saida_misteriosa": corpo_saida}.get(FORMATO, corpo_quiz)(tl, cols_code, rng)
     # contagem regressiva do "pausa e escolhe" (legenda da Cena 1 que fala em PAUSA)
     t_res0 = BLOCOS_T[0][1]
     pa = [sb[0] for sb in SUBS if "PAUSA" in sb[2] and sb[0] < t_res0]
@@ -538,6 +571,70 @@ def corpo_bug(tl, cols_code, rng):
             span = max(0.2, t_fim - b["run0"] - 0.08)
             n = max(1, len(b["trace"]))
             b["tr_t"] = [b["run0"] + 0.08 + span * j / n for j in range(len(b["trace"]))]
+        blocks.append(b)
+    tl["blocks"] = blocks
+
+
+def corpo_saida(tl, cols_code, rng):
+    """Saída misteriosa: o programa e as 4 saídas possíveis. Etapas:
+    passo1..N (ponteiro + zoom na linha + variáveis no console) -> elimina (as 3
+    erradas riscadas) -> revela (roda de verdade; a saída real acende a correta: PASSOU)
+    -> licao (a linha corrigida e a saída nova)."""
+    hdr = tl["header"]
+    t = hdr[-1][0].end + 0.18
+    code = []
+    for line in CODIGO:
+        sp = machine(line, t, 0.010)
+        code.append(sp)
+        t = sp.end + 0.05
+    t += 0.15
+    opts = {}
+    for L in LETTERS:
+        s = f"{L}  {OPCOES[L]}"
+        times = [t + i * 0.03 for i in range(3)] + [t + 0.09 + i * 0.006 for i in range(len(s) - 3)]
+        opts[L] = Typed(s, times)
+        t = opts[L].end + 0.08
+    tl["code"], tl["opts"] = code, opts
+    tl["prompt_t"] = t + 0.1
+    E = CAM_EASE
+    blocks = []
+    for idx, (k, T) in enumerate(BLOCOS_T):
+        end = BLOCOS_T[idx + 1][1] if idx + 1 < len(BLOCOS_T) else SCENE3_T
+        i0 = _first[k]
+        a, bb = TEMPOS[i0]
+        b = dict(L=k, T=T, end=end, focus=[], trace=[], tr_t=[], cmd=None, res_t=None, ok=None,
+                 efeito=None, sweep=False, zin=T + 0.35, zout=T + 0.35, zmin=CAM_ZMIN_BUG, extra_stills=[])
+        if k.startswith("passo"):
+            n = int(k[5:])
+            p = PASSOS[n - 1]
+            zout = min(bb + 0.05, end - E - 0.05)
+            t_v = b["zin"] + E + 0.05
+            v1 = machine(p["vars"][0], t_v, 0.016)
+            v2 = machine(p["vars"][1], v1.end + 0.06, 0.016)
+            # zoom contido: a linha e as variáveis (inteiras) cabem juntas no quadro
+            larg = max(len(v) for v in p["vars"]) + 3
+            zmax = max(1.0, min(1.5, (SAFE_X1 - SAFE_X0) / (larg * LAYOUT["cw"])))
+            b.update(focus=[(p["linha"] - 1, p["trecho"])], zout=zout, vars=(v1, v2), sweep=n == 1,
+                     zmax=zmax, zmin=min(CAM_ZMIN_BUG, zmax))
+            if n == 1:
+                b["cmd"] = machine(TRACE_CMD, T + 0.3, 0.02)
+        elif k == "elimina":
+            nE = len(ELIMINA)
+            b["strikes"] = {L: a + (bb - a) * (j + 0.8) / (nE + 0.3) for j, L in enumerate(ELIMINA)}
+            b["extra_stills"] = [b["strikes"][ELIMINA[-1]] + 0.1]
+        elif k == "revela":
+            res_t = RES["revela"]
+            cmd = _cmd_tempo(RODAR["cmd"], T + 0.4, res_t - 1.0, rng)
+            out = machine(OPCOES[CORRETA], cmd.end + 0.25, 0.012)
+            b.update(cmd=cmd, out=out, res_t=res_t, efeito="passou", ok=True, sweep=True)
+            b["run0"] = cmd.end + 0.12
+            b["extra_stills"] = [(out.end + res_t) / 2]
+        elif k == "licao":
+            c0 = T + 0.4
+            cmd = _cmd_tempo(LICAO["correcao"], c0, max(c0 + 0.6, bb - 0.9), rng)
+            out = machine("-> " + LICAO["saida"], cmd.end + 0.3, 0.012)
+            b.update(cmd=cmd, out=out)
+            b["extra_stills"] = [out.end + 0.3]
         blocks.append(b)
     tl["blocks"] = blocks
 
@@ -762,7 +859,7 @@ class Scene:
                 zmin = b.get("zmin", CAM_ZMIN)
                 for (li, tok) in foc:
                     y, col0, pos = self.alvo(b, li, tok)
-                    z = min(CAM_ZMAX, max(zmin, (self.VX1 - self.VX0) / ((len(tok) + 14) * cw)))
+                    z = min(b.get("zmax", CAM_ZMAX), max(zmin, (self.VX1 - self.VX0) / ((len(tok) + 14) * cw)))
                     x_end = SAFE_X0 + (col0 + len(tok) + 2) * cw
                     # se der para ler a linha desde o início sem cair abaixo do zoom
                     # mínimo, abre um pouco o enquadramento em vez de cortar o começo
@@ -1379,8 +1476,185 @@ class SceneBug(Scene):
                     m.add(b["res_t"] + 0.02 + j * 0.018, fo.tick(), 0.05)
 
 
+class SceneSaida(Scene):
+    """Saída misteriosa: o programa (com ponteiro de execução) e as 4 saídas A-D."""
+
+    def layout(self, top, log_y, ch):
+        n = len(CODIGO)
+        used = (n + 4 + PROMPT_ROWS) * ch
+        wsum = GAPS["hdr"] + GAPS["opt"] + GAPS["prompt"] + GAPS["log"]
+        unit = max(0.0, (log_y - top) - used) / wsum
+        self.code_y = top + GAPS["hdr"] * unit
+        self.opt_y0 = self.code_y + n * ch + GAPS["opt"] * unit
+        self.prompt_y = self.opt_y0 + 4 * ch + GAPS["prompt"] * unit
+
+    def alvo(self, b, li, tok):
+        line = CODIGO[li]
+        pos = line.find(tok)
+        assert pos >= 0, f"trecho não encontrado: {tok!r} em {line!r}"
+        ch = LAYOUT["ch"]
+        y_linha = self.code_y + li * ch + ch / 2
+        y_vars = self.prompt_y + 2 * ch                  # meio das 2 linhas de variáveis
+        return (y_linha + y_vars) / 2, GUT_S + pos, pos
+
+    def bloco(self, k):
+        return next((b for b in self.tl["blocks"] if b["L"] == k), None)
+
+    def passo_atual(self, t):
+        """O último passo do trace que já começou (o ponteiro fica nele até a revelação)."""
+        cur = None
+        for b in self.tl["blocks"]:
+            if b["L"].startswith("passo") and t >= b["zin"]:
+                cur = b
+        rv = self.bloco("revela")
+        return None if (cur is None or t >= rv["T"]) else cur
+
+    def draw_world(self, d, t):
+        g = self.g_code
+        ch = g.ch
+        fb = self.focus(t)
+        pa = self.passo_atual(t)
+        rv, el = self.bloco("revela"), self.bloco("elimina")
+        foco_li = None
+        if fb is not None and fb["focus"] and fb["zin"] <= t < fb["zout"] + CAM_EASE:
+            foco_li = fb["focus"][0][0]
+        ptr = pa["focus"][0][0] if pa is not None else None
+        # o programa
+        for i, sp in enumerate(self.tl["code"]):
+            y = self.code_y + i * ch
+            s = sp.text[:sp.n(t)]
+            k = 1.0 if (foco_li is None or foco_li == i) else 0.45
+            boost = 1.3 if 0 <= t - rv["res_t"] - 0.06 * i < 0.16 else 1.0
+            if ptr == i:
+                self.txt(d, g, g.x(0), y, ">", BRIGHT)
+            self.txt(d, g, g.x(GUT_S), y, s, (BRIGHT if foco_li == i else NORM * k) * boost)
+        if fb is not None and fb["L"].startswith("passo"):
+            for (a, b_, li, pos, n) in fb["segs"]:
+                if a - 0.05 <= t < b_ + 0.15:
+                    self.inverse(d, g, g.x(GUT_S + pos), self.code_y + li * ch,
+                                 CODIGO[li][pos:pos + n], 1.25 if t - a < 0.08 else 1.0, raw=True)
+        # as 4 saídas
+        for j, L in enumerate(LETTERS):
+            y = self.opt_y0 + j * ch
+            sp = self.tl["opts"][L]
+            s = sp.text[:sp.n(t)]
+            if not s:
+                continue
+            ts = el["strikes"].get(L)
+            if ts is not None and t >= ts:                       # eliminada
+                if t - ts < GLITCH_DUR:
+                    self.txt(d, g, g.x(0), y, glitch(s, int(t * FPS) * 17 + j), NORM)
+                else:
+                    self.txt(d, g, g.x(0), y, "x", DIM)
+                    self.txt(d, g, g.x(3), y, s[3:], DIM * 0.7)
+            elif L == CORRETA and t >= rv["res_t"]:              # a certa
+                self.inverse(d, g, g.x(0), y, L, 1.25 if t - rv["res_t"] < 0.10 else 1.0)
+                boost = 1.3 if 0 <= t - rv["res_t"] - 0.15 < 0.3 else 1.0
+                self.txt(d, g, g.x(3), y, s[3:], BRIGHT * boost)
+            else:
+                self.txt(d, g, g.x(0), y, s[:1], BRIGHT)
+                self.txt(d, g, g.x(3), y, s[3:], NORM)
+        self.draw_console(d, t)
+
+    def draw_console(self, d, t):
+        g = self.g_code
+        ys = [self.prompt_y + r * g.ch for r in range(PROMPT_ROWS)]
+        p1, rv, lc = self.bloco("passo1"), self.bloco("revela"), self.bloco("licao")
+        if t < p1["cmd"].times[0] - 0.35:                       # espera + contagem regressiva
+            if t >= self.tl["prompt_t"]:
+                self.txt(d, g, g.x(0), ys[0], ">", BRIGHT)
+                if blink(t - self.tl["prompt_t"]):
+                    self.cursor(d, g, g.x(2), ys[0])
+            c0, c1 = self.tl["count"]
+            if c0 <= t < c1:
+                rem = c1 - t
+                nb = int(round(10 * rem / (c1 - c0)))
+                self.txt(d, g, g.x(2), ys[1], "AGUARDANDO RESPOSTA", NORM)
+                self.txt(d, g, g.x(2), ys[2], "[" + "#" * nb + "." * (10 - nb) + "]", NORM)
+                self.txt(d, g, g.x(15), ys[2], f"{math.ceil(rem):d}s", BRIGHT)
+            return
+        if t < rv["cmd"].times[0] - 0.35:                       # trace: variáveis por passo
+            cmd = p1["cmd"]
+            self.txt(d, g, g.x(0), ys[0], "> " + cmd.text[:cmd.n(t)], BRIGHT)
+            cur = None
+            for b in self.tl["blocks"]:
+                if b["L"].startswith("passo") and t >= b["vars"][0].times[0]:
+                    cur = b
+            if cur is not None:
+                for r, sp in enumerate(cur["vars"]):
+                    fresh = sp.times and t - sp.end < 0.25
+                    self.txt(d, g, g.x(2), ys[1 + r], sp.text[:sp.n(t)], BRIGHT if fresh else NORM)
+            return
+        # roda de verdade: o comando, a saída real e (na lição) a correção
+        cmd = rv["cmd"]
+        s = cmd.text[:cmd.n(t)]
+        self.txt(d, g, g.x(0), ys[0], "> " + s, BRIGHT)
+        if t < cmd.end + 0.08:
+            self.cursor(d, g, g.x(2 + len(s)), ys[0])
+        out = rv["out"]
+        lv = 1.25 if 0 <= t - rv["res_t"] < 0.08 else (BRIGHT if t >= rv["res_t"] else NORM)
+        self.txt(d, g, g.x(0), ys[1], "-> " + out.text[:out.n(t)] if out.n(t) else "", lv)
+        if lc is not None and t >= lc["cmd"].times[0] - 0.2:
+            c = lc["cmd"]
+            sl = c.text[:c.n(t)]
+            self.txt(d, g, g.x(0), ys[2], "> " + sl, BRIGHT)
+            if t < c.end + 0.08 or blink(t - c.end):
+                self.cursor(d, g, g.x(2 + len(sl)), ys[2])
+            o = lc["out"]
+            self.txt(d, g, g.x(0), ys[3], o.text[:o.n(t)], NORM)
+
+    # ---------- áudio
+    def audio_digitacao(self, m, fo, ticks):
+        for c in self.tl["code"]:
+            ticks(c.times, 0.024, 0.05, c.text)
+        for L in LETTERS:
+            sp = self.tl["opts"][L]
+            for t in sp.times[:1]:
+                m.add(t, fo.key(), 0.12)
+            ticks(sp.times[3:], 0.03, 0.04, sp.text[3:])
+
+    def audio_blocos(self, m, fo):
+        def teclas(sp, g=0.13):
+            for i, t in enumerate(sp.times):
+                m.add(t, fo.key(), g if sp.text[i] != " " else g * 0.6)
+            m.add(sp.end + 0.08, fo.key(True), 0.17)               # Enter
+
+        def teletipo(sp, gain=0.05):
+            last = -1
+            for i, t in enumerate(sp.times):
+                if sp.text[i] != " " and t - last >= 0.024:
+                    m.add(t, fo.tick(), gain)
+                    last = t
+        for b in self.tl["blocks"]:
+            k = b["L"]
+            if b["sweep"]:
+                relay_degauss(m, b["T"], degauss=False)
+            if k.startswith("passo"):
+                if b["cmd"] is not None:
+                    teclas(b["cmd"], 0.09)
+                for sp in b["vars"]:
+                    teletipo(sp, 0.045)
+            elif k == "elimina":                                    # cada saída riscada: bip grave curto
+                for L, ts in b["strikes"].items():
+                    nn = int(0.16 * SR)
+                    tt = np.arange(nn) / SR
+                    sq = signal.sosfilt(lp(1800), polyblep_square(np.full(nn, 146.8))) * np.exp(-tt / 0.05)
+                    m.add(ts, sq, 0.07, send=0.15)
+                    crackle(m, ts, dur=0.12, seed=int(ts * 10))
+            elif k == "revela":
+                teclas(b["cmd"])
+                teletipo(b["out"], 0.06)
+                compute_blips(m, b["run0"], b["res_t"] - 0.1, 31)
+                pass_chord(m, b["res_t"], SCENE3_T - b["res_t"])
+                for j in range(5):
+                    m.add(b["res_t"] + 0.02 + j * 0.018, fo.tick(), 0.05)
+            elif k == "licao":
+                teclas(b["cmd"], 0.10)
+                teletipo(b["out"], 0.04)
+
+
 def nova_cena(font_path):
-    return SceneBug(font_path) if FORMATO == "bug_hunt" else Scene(font_path)
+    return {"bug_hunt": SceneBug, "saida_misteriosa": SceneSaida}.get(FORMATO, Scene)(font_path)
 
 
 # =============================================================================
@@ -1531,6 +1805,7 @@ def stills_auto(scene):
         ts += [(a + e) / 2 for (a, e, *_) in b["segs"]]
         if b.get("edit"):                                   # bug hunt: a linha sendo redigitada
             ts.append((b["edit"]["typed"].times[0] + b["edit"]["typed"].end) / 2)
+        ts += b.get("extra_stills", [])
         res_t = b.get("res_t")
         if b["tr_t"]:
             ts.append(b["tr_t"][-1] + 0.15 if res_t is None else min(res_t - 0.1, b["tr_t"][-1] + 0.15))
@@ -2105,9 +2380,56 @@ def testar_bug(n_aleatorios=5000):
     return ok_geral
 
 
+def _rodar_programa(linhas):
+    """Executa o programa e devolve o que ele imprimiu (ou a exceção, como o Python mostra)."""
+    import io
+    import contextlib
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            exec(compile("\n".join(linhas), "<programa>", "exec"), {"__name__": "__main__"})
+    except Exception as e:
+        buf.write(f"{type(e).__name__}: {e}")
+    return buf.getvalue().rstrip("\n")
+
+
+def testar_saida():
+    """Saída misteriosa: o programa da tela imprime exatamente a opção correta; as outras 3
+    são diferentes; a lição (linha corrigida) imprime a saída mostrada."""
+    import warnings
+    ok = True
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        real = _rodar_programa(CODIGO)
+    print(f"  saída real: {real!r}")
+    for L in LETTERS:
+        igual = OPCOES[L] == real
+        marca = "correta" if L == CORRETA else "errada"
+        erro = (L == CORRETA) != igual
+        ok &= not erro
+        print(f"  {L} ({marca}): {OPCOES[L]!r}" + ("   <-- ERRO" if erro else ""))
+    if LICAO:
+        fix = list(CODIGO)
+        fix[LICAO["linha"] - 1] = LICAO["correcao"]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            nova = _rodar_programa(fix)
+        e = nova != LICAO["saida"]
+        ok &= not e
+        print(f"  lição: {LICAO['correcao']!r} -> {nova!r}" + (f"   <-- ERRO (tela: {LICAO['saida']!r})" if e else ""))
+    for p in PASSOS:
+        if p["trecho"] not in CODIGO[p["linha"] - 1]:
+            ok = False
+            print(f"  <-- ERRO: trecho {p['trecho']!r} não está na linha {p['linha']}")
+    print("TESTE OK: o programa imprime a opção correta e só ela." if ok else "TESTE FALHOU.")
+    return ok
+
+
 def testar(n_aleatorios=5000):
     if FORMATO == "bug_hunt":
         return testar_bug(n_aleatorios)
+    if FORMATO == "saida_misteriosa":
+        return testar_saida()
     """Monta as 4 funções a partir do código mostrado na tela e roda contra a referência
     do conteúdo. Só a correta pode passar em tudo; cada incorreta precisa falhar
     exatamente no `cmd` mostrado, com a saída de `res`."""
@@ -2221,8 +2543,13 @@ def render_capa(font_path, out):
             titulo = list(min(cortes, key=lambda c: max(map(len, c))))
     bug = FORMATO == "bug_hunt"
     chamada = _C.get("CAPA_CHAMADA", "> COMENTA A LINHA" if bug else "> COMENTA A LETRA")
+    saida = FORMATO == "saida_misteriosa"
     if bug:                       # o código numerado, como no vídeo
         linhas = [(DEF + " [ ? ]", None)] + [(f"{i + 1:>2} " + l, i) for i, l in enumerate(CODIGO)]
+        ccw = min(24.0, 880.0 / max(len(l) for l, _ in linhas))
+        meio = len(linhas) * 2.3 * ccw
+    elif saida:                   # o programa e as 4 saídas
+        linhas = [(l, "c") for l in CODIGO] + [("", None)] + [(f"{L}  {OPCOES[L]}", L) for L in LETTERS]
         ccw = min(24.0, 880.0 / max(len(l) for l, _ in linhas))
         meio = len(linhas) * 2.3 * ccw
     else:
@@ -2252,8 +2579,17 @@ def render_capa(font_path, out):
                 texto(ccw, x, y, l[:GUT], DIM)
                 texto(ccw, x + GUT * ccw, y, l[GUT:], NORM)
             y += 2.3 * ccw
+    if saida:
+        x = W / 2 - max(len(l) for l, _ in linhas) * ccw / 2
+        for l, i in linhas:
+            if i == "c":
+                texto(ccw, x, y, l, NORM)
+            elif i is not None:
+                texto(ccw, x, y, l[:1], BRIGHT)
+                texto(ccw, x + 3 * ccw, y, l[3:], NORM)
+            y += 2.3 * ccw
     cw = 24.0
-    for L in ([] if bug else LETTERS):
+    for L in ([] if (bug or saida) else LETTERS):
         s = title_line(L, "[ ? ]", 30)
         x = W / 2 - len(s) * cw / 2
         texto(cw, x, y, s[:8], NORM)
@@ -2286,8 +2622,9 @@ def escrever_post(out):
     corpo = _C.get("POST_TEXTO") or (
         f"{gancho}\n\n"
         f"{SERIE_TAG}: {META['titulo'].capitalize()}\n"
-        + ("Onde está o bug? Comenta o número da linha 👇\n\n" if FORMATO == "bug_hunt"
-           else "Só uma das 4 opções funciona. Comenta A, B, C ou D 👇\n\n") +
+        + {"bug_hunt": "Onde está o bug? Comenta o número da linha 👇\n\n",
+           "saida_misteriosa": "O que esse código imprime? Comenta A, B, C ou D 👇\n\n"}.get(
+            FORMATO, "Só uma das 4 opções funciona. Comenta A, B, C ou D 👇\n\n") +
         "Erro comum em Python que cai em entrevista de programação. "
         "Se você é Python iniciante, salva pra treinar.")
     with open(out, "w", encoding="utf-8") as f:
@@ -2303,7 +2640,8 @@ Reticências são uma pausa curta. Linha em branco é uma respiração entre blo
 A primeira frase é um gancho: diga com intriga, como quem conta um segredo.
 {tom} O "Passou!" final sai com energia."""
 TOM_VOZ = {"quiz": "Nas opções erradas, use o tom de quem pegou a pegadinha.",
-           "bug_hunt": "Nos suspeitos, tom de investigação; ao achar o bug, tom de quem pegou o culpado."}
+           "bug_hunt": "Nos suspeitos, tom de investigação; ao achar o bug, tom de quem pegou o culpado.",
+           "saida_misteriosa": "No passo a passo, tom de quem revela um truque; ao eliminar as erradas, tom de pegadinha."}
 
 
 def escrever_roteiro(out):
@@ -2349,6 +2687,17 @@ def escrever_roteiro(out):
             ev.append((T, f"{T:6.2f}         tela       {nome}"))
         ev.append((RES["teste"], f"{RES['teste']:6.2f}         tela       [ FALHOU ]  {TESTE['res']}"))
         ev.append((RES["fix"], f"{RES['fix']:6.2f}         tela       [ PASSOU ]  {TESTES_OK['res']}"))
+    if FORMATO == "saida_misteriosa":
+        for k, T in BLOCOS_T:
+            if k.startswith("passo"):
+                p = PASSOS[int(k[5:]) - 1]
+                nome = f"trace: ponteiro e zoom na linha {p['linha']}; variáveis no console"
+            else:
+                nome = {"elimina": "as saídas " + ", ".join(ELIMINA) + " são riscadas",
+                        "revela": f"roda de verdade: {RODAR['cmd']}",
+                        "licao": "a linha corrigida e a saída nova"}[k]
+            ev.append((T, f"{T:6.2f}         tela       {nome}"))
+        ev.append((RES["revela"], f"{RES['revela']:6.2f}         tela       [ PASSOU ]  a saída real é a opção {CORRETA}"))
     for L, T in RESOLVE:
         o = OPTIONS[L]
         ev.append((T, f"{T:6.2f}         tela       bloco da opção {L}: varredura + zoom no trecho"))

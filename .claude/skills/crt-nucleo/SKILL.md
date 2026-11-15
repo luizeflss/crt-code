@@ -78,6 +78,7 @@ O motor atende vários formatos. Uma mudança feita para um formato não pode al
   ```
   PY engine\regressao.py conteudos\quiz-two-sum.py
   PY engine\regressao.py conteudos\bug-running-sum.py
+  PY engine\regressao.py conteudos\saida-grade-copiada.py
   ```
   Os 3 hashes (frames do `draw()`, stills com CRT e trilha) precisam ser **idênticos**. Cada rodada leva ~1 a 2 min.
 - Se a mudança **deve** alterar um vídeo (correção visual de propósito), confira a folha de conferência dele e regrave a referência com `--salvar`. Explique o motivo no commit.
