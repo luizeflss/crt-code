@@ -41,14 +41,16 @@ O `docs/model.md` (Prompt Mestre v3) ainda descreve vídeos de 60,0 s com "LEETC
    2. as 3 erradas são riscadas;
    3. o programa roda de verdade e acende a certa (PASSOU);
    4. lição com a linha corrigida.
-4. **Antes e depois**: a versão lenta contra a rápida, com um cronômetro no console que mostra **tempos medidos de verdade**.
+4. **Antes e depois / TURBO** (pronto; skill `crt-antes-depois`): a versão lenta contra a rápida.
+   - O cronômetro corre em tempo real e mostra **tempos medidos de verdade** (`--medir`).
+   - O espectador chuta "quantas vezes mais rápido" entre 4 faixas A-D, e o placar acende a certa.
 
 "Erros de iniciante" é um **tema de série**, não um formato: entra em qualquer um dos quatro. Na pauta, é o campo `tema_serie`.
 
 ## Estrutura do repositório
 ```
 CLAUDE.md                        # este arquivo
-.claude/skills/<nome>/SKILL.md   # skills: crt-nucleo, crt-quiz, crt-bug-hunt, crt-saida-misteriosa, crt-narracao, crt-pauta
+.claude/skills/<nome>/SKILL.md   # skills: crt-nucleo, crt-quiz, crt-bug-hunt, crt-saida-misteriosa, crt-antes-depois, crt-narracao, crt-pauta
 engine/regressao.py              # confere que mudanças no motor não alteram os vídeos de referência
 engine/gerar_video_crt.py        # motor (genérico; lê o conteúdo de conteudos/<id>.py)
 engine/encaixar_narracao.py      # WAV do AI Studio -> TEMPOS/NARRACAO no conteúdo
@@ -93,11 +95,12 @@ requirements.txt
 O motor é genérico e escolhe o formato por `META["formato"]`. Fazer um vídeo novo = escrever um arquivo destes. Modelos:
 - `conteudos/quiz-two-sum.py` (quiz);
 - `conteudos/bug-running-sum.py` (bug hunt);
-- `conteudos/saida-grade-copiada.py` (saída misteriosa).
+- `conteudos/saida-grade-copiada.py` (saída misteriosa);
+- `conteudos/turbo-in-lista-vs-set.py` (antes e depois; os tempos vêm do `--medir`).
 
 Os campos abaixo são os do quiz; os dos outros formatos estão na skill de cada um.
 
-Ao mexer no motor, rode `engine/regressao.py` em cada vídeo de referência (`quiz-two-sum`, `bug-running-sum`, `saida-grade-copiada`). Os hashes de frames, CRT e áudio não podem mudar (ver a skill `crt-nucleo`).
+Ao mexer no motor, rode `engine/regressao.py` em cada vídeo de referência (`quiz-two-sum`, `bug-running-sum`, `saida-grade-copiada`, `turbo-in-lista-vs-set`). Os hashes de frames, CRT e áudio não podem mudar (ver a skill `crt-nucleo`).
 
 Campos:
 - `META`: `id`, `formato`, `serie`, `numero`, `titulo`, `dificuldade` e `fonte`.
@@ -188,22 +191,20 @@ Abertura e fim:
   - `post.txt`;
   - testado com 1 quiz (`quiz-two-sum`, QUIZ #01).
 - [x] 3. Skills `crt-nucleo`, `crt-quiz`, `crt-narracao`, `crt-pauta`, mais `encaixar_narracao.py` e `pauta.py`. O encaixe foi validado com WAV sintético e com o 1º WAV real (QUIZ #01).
-- [ ] 4. Um formato por vez, cada um com motor, skill e 1 vídeo de teste:
+- [x] 4. Um formato por vez, cada um com motor, skill e 1 vídeo de teste:
   - [x] bug hunt (`bug-running-sum`, BUG #01);
   - [x] saída misteriosa (`saida-grade-copiada`, SAÍDA #01);
-  - [ ] antes e depois. **É o próximo passo.**
-    - Siga o mesmo método: classe própria no motor, `--testar`, skill `crt-antes-depois`, 1 vídeo de teste e a regressão dos outros 3 formatos.
-    - O cronômetro mostra tempos **medidos de verdade nesta máquina** (ex.: `timeit`), nunca inventados.
-    - O 1º da pauta é `turbo-in-lista-vs-set`.
+  - [x] antes e depois (`turbo-in-lista-vs-set`, TURBO #01).
 
-Mostre o resultado de cada passo ao usuário antes de seguir para o próximo.
+**A construção terminou.** As próximas sessões são de produção: "faz o próximo quiz", "faz 3 vídeos, um de cada formato", etc. (skills `crt-nucleo` + a do formato + `crt-pauta`).
 
-## Vídeos já produzidos (todos com narração; nenhum postado ainda)
-| Vídeo | Formato | Correta | Duração |
-|---|---|---|---|
-| `quiz-two-sum` (QUIZ #01) | quiz | A | 67,5 s |
-| `bug-running-sum` (BUG #01) | bug hunt | — | 65,5 s |
-| `saida-grade-copiada` (SAÍDA #01) | saída misteriosa | B | 65,5 s |
+## Vídeos já produzidos (nenhum postado ainda)
+| Vídeo | Formato | Correta | Duração | Narração |
+|---|---|---|---|---|
+| `quiz-two-sum` (QUIZ #01) | quiz | A | 67,5 s | sim |
+| `bug-running-sum` (BUG #01) | bug hunt | — | 65,5 s | sim |
+| `saida-grade-copiada` (SAÍDA #01) | saída misteriosa | B | 65,5 s | sim |
+| `turbo-in-lista-vs-set` (TURBO #01) | antes e depois | D | 69,0 s (estimado) | **falta**: o WAV vai em `entrada/turbo-in-lista-vs-set.wav` |
 
 Os vídeos finais estão em `saida/<id>/video_com_narracao.mp4`, fora do git; o conteúdo de `conteudos/` permite refazê-los. Quando o usuário avisar que postou, rode `pauta.py postado <id>`.
 

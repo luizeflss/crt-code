@@ -6,9 +6,9 @@
       "quiz": { "rotulo": "QUIZ", "proximo_numero": 2 },
       "bug_hunt": { "rotulo": "BUG", "proximo_numero": 2 },
       "saida_misteriosa": { "rotulo": "SAÍDA", "proximo_numero": 2 },
-      "antes_depois": { "rotulo": "TURBO", "proximo_numero": 1 }
+      "antes_depois": { "rotulo": "TURBO", "proximo_numero": 2 }
     },
-    "letras_corretas_usadas": ["B", "C", "A", "D", "C", "A", "B"],
+    "letras_corretas_usadas": ["B", "C", "A", "D", "C", "A", "B", "D"],
     "ja_produzidos_formato_antigo": [
       { "fonte": "LeetCode 242 - Valid Anagram", "formato": "quiz", "letra_correta": "C", "duracao_s": 60 }
     ],
@@ -429,7 +429,7 @@
       "fonte": { "tipo": "python", "nome": "busca com in" },
       "dificuldade": "facil",
       "ideia": "N buscas com 'x in lista' (O(n) cada) contra 'x in set' (O(1)). Medir de verdade.",
-      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+      "letra_correta": "D", "numero": 1, "status": "produzido", "produzido_em": "2026-11-15", "postado_em": null
     },
     {
       "id": "turbo-fib-cache",

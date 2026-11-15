@@ -11,7 +11,7 @@ pauta.py: lê e atualiza o pauta.json (sem bagunçar o formato do arquivo).
   python engine/pauta.py mostrar <id>
 
 Status: pendente -> em_producao -> produzido -> postado.
-Letra correta (quiz e saída misteriosa): diferente das 2 últimas usadas.
+Letra correta (quiz, saída misteriosa, antes e depois): diferente das 2 últimas usadas.
 """
 import os
 import sys
@@ -22,7 +22,7 @@ import argparse
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ARQ = os.path.join(RAIZ, "pauta.json")
 FORMATOS = ["quiz", "bug_hunt", "saida_misteriosa", "antes_depois"]
-COM_LETRA = {"quiz", "saida_misteriosa"}
+COM_LETRA = {"quiz", "saida_misteriosa", "antes_depois"}
 STATUS = ["pendente", "em_producao", "produzido", "postado"]
 FIM_ITEM = ["letra_correta", "numero", "status", "produzido_em", "postado_em"]
 

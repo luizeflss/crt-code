@@ -133,6 +133,22 @@ elif FORMATO == "saida_misteriosa":
     assert 2 <= len(PASSOS) <= 4, "de 2 a 4 passos no trace"
     for _k in ETAPAS:
         assert len(_C["RESOLUCAO"][_k]) == 1, f"RESOLUCAO[{_k!r}] precisa de 1 fala"
+elif FORMATO == "antes_depois":
+    # versão lenta x rápida com tempos medidos nesta máquina; 4 faixas de "quantas vezes"
+    OPTIONS, ORDEM = {}, []
+    PREPARO, ANTES, DEPOIS = _C["PREPARO"], _C["ANTES"], _C["DEPOIS"]
+    FOCO_ANTES, FOCO_DEPOIS = _C["FOCO_ANTES"], _C["FOCO_DEPOIS"]
+    OPCOES, CORRETA = _C["OPCOES"], _C["CORRETA"]
+    RODAR = _C.get("RODAR", "python busca.py")
+    LICAO = _C.get("LICAO")
+    MEDICAO_FALTA = "MEDICAO" not in _C
+    MEDICAO = _C.get("MEDICAO") or dict(antes=1.0, depois=0.001)
+    ETAPAS = ["antes", "depois", "placar"] + (["licao"] if LICAO else [])
+    _n = {"antes": 2, "depois": 2}
+    for _k in ETAPAS:
+        assert len(_C["RESOLUCAO"][_k]) == _n.get(_k, 1), f"RESOLUCAO[{_k!r}] precisa de {_n.get(_k, 1)} fala(s)"
+    assert sorted(OPCOES) == LETTERS and CORRETA in LETTERS, "OPCOES precisa de A, B, C e D"
+    RAZAO = MEDICAO["antes"] / MEDICAO["depois"]
 else:
     sys.exit(f"formato ainda não suportado pelo motor: {FORMATO}")
 for _k in ETAPAS:
@@ -183,9 +199,13 @@ if FORMATO == "quiz":
 elif FORMATO == "bug_hunt":
     RES_FALAS = {"teste": _first["teste"], "fix": _first["fix"] + 1}
     FINAL_RES = "fix"
-else:
+elif FORMATO == "saida_misteriosa":
     RES_FALAS = {"revela": _first["revela"]}
     FINAL_RES = "revela"
+else:
+    # o cronômetro para na última palavra de cada 2ª fala; o placar acende a faixa certa
+    RES_FALAS = {"antes": _first["antes"] + 1, "depois": _first["depois"] + 1, "placar": _first["placar"]}
+    FINAL_RES = "placar"
 RES = {k: _C.get("RES_T", {}).get(k, round(TEMPOS[i][1] - RES_LEAD, 3)) for k, i in RES_FALAS.items()}
 RESOLVE = BLOCOS_T if FORMATO == "quiz" else []
 for _L in ORDEM:
@@ -343,6 +363,29 @@ GUT_S = 2                                            # saída misteriosa: pontei
 GAPS = dict(hdr=1.5, opt=1.0, prompt=1.2, log=1.2)   # pesos das folgas verticais
 
 
+def fmt_t(s):
+    """Tempo medido, curto e legível: 3.21 s | 412 ms | 2.14 ms | 0.031 ms."""
+    if s >= 1:
+        return f"{s:.2f} s"
+    if s >= 0.1:
+        return f"{s * 1000:.0f} ms"
+    if s >= 0.001:
+        return f"{s * 1000:.2f} ms"
+    return f"{s * 1000:.3f} ms"
+
+
+def fmt_cron(s):
+    return f"{s:7.3f} s"
+
+
+def turbo_linhas():
+    """Antes e depois: as linhas do bloco de código, com o tipo de cada uma."""
+    out = [("prep", l) for l in PREPARO] + [("vazio", "")]
+    out += [("titulo", "ANTES")] + [("antes", "  " + l) for l in ANTES] + [("vazio", "")]
+    out += [("titulo", "DEPOIS")] + [("depois", "  " + l) for l in DEPOIS]
+    return out
+
+
 def compute_layout():
     """Escolhe o maior tamanho de célula que cabe na safe zone (largura e altura)."""
     W_av, H_av = SAFE_X1 - SAFE_X0, SAFE_Y1 - SAFE_Y0
@@ -374,6 +417,21 @@ def compute_layout():
         W_ef = W_av - 16
         cw = min(W_ef / need_cols, H_av / (2 * (rows + 1.7)), 22.0)
         return dict(cw=cw, ch=2 * cw, cols=int(W_ef / cw + 1e-6))
+    if FORMATO == "antes_depois":
+        con = ["> " + RODAR + " depois", "tempo " + fmt_cron(999.999) + "  (x99 acelerado)",
+               "-> " + fmt_t(9.999), "ANTES   " + fmt_t(9.999), "-> 99999x MAIS RÁPIDO"] + \
+              (["> " + LICAO] if LICAO else [])
+        need_cols = max(
+            max(len(l) for _, l in turbo_linhas()),
+            len("DEPOIS ") + 6 + len("[ 999.9 ms ]"),
+            max(len(o[2]) for o in OPCOES.values()) + 3,
+            max(len(t) for t, _ in HEADER if set(t) != {"="}),
+            max(len(l) for l in con),
+            40)
+        rows = len(HEADER) + len(turbo_linhas()) + 4 + PROMPT_ROWS + 3
+        W_ef = W_av - 16
+        cw = min(W_ef / need_cols, H_av / (2 * (rows + 1.7)), 22.0)
+        return dict(cw=cw, ch=2 * cw, cols=int(W_ef / cw + 1e-6))
     need_cols = max(
         max(len(l) for o in OPTIONS.values() for l in o["code"]) + 2,
         max(len(t) for t, _ in HEADER if set(t) != {"="}),
@@ -401,7 +459,8 @@ def build_timeline(cols_code):
         hdr.append((sp, lvl))
         t = sp.end + 0.05
     tl["header"] = hdr
-    {"bug_hunt": corpo_bug, "saida_misteriosa": corpo_saida}.get(FORMATO, corpo_quiz)(tl, cols_code, rng)
+    {"bug_hunt": corpo_bug, "saida_misteriosa": corpo_saida,
+     "antes_depois": corpo_turbo}.get(FORMATO, corpo_quiz)(tl, cols_code, rng)
     # contagem regressiva do "pausa e escolhe" (legenda da Cena 1 que fala em PAUSA)
     t_res0 = BLOCOS_T[0][1]
     pa = [sb[0] for sb in SUBS if "PAUSA" in sb[2] and sb[0] < t_res0]
@@ -635,6 +694,84 @@ def corpo_saida(tl, cols_code, rng):
             out = machine("-> " + LICAO["saida"], cmd.end + 0.3, 0.012)
             b.update(cmd=cmd, out=out)
             b["extra_stills"] = [out.end + 0.3]
+        blocks.append(b)
+    tl["blocks"] = blocks
+
+
+def linha_turbo(kind, n):
+    """Índice (na lista de turbo_linhas) da n-ésima linha (1-based) do tipo dado."""
+    return [i for i, (k, _) in enumerate(turbo_linhas()) if k == kind][n - 1]
+
+
+def titulo_turbo(nome, status, cols):
+    return nome + " " + "." * (cols - len(nome) - 2 - len(status)) + " " + status
+
+
+def corpo_turbo(tl, cols_code, rng):
+    """Antes e depois: preparo + versão lenta + versão rápida e 4 faixas de "quantas vezes
+    mais rápido". Etapas: antes (zoom; roda com cronômetro em tempo real) -> depois (zoom;
+    roda) -> placar (a razão medida acende a faixa certa: PASSOU) -> lição."""
+    hdr = tl["header"]
+    t = hdr[-1][0].end + 0.18
+    linhas = []
+    for kind, s in turbo_linhas():
+        if kind == "vazio":
+            linhas.append((kind, Typed("", [])))
+            continue
+        if kind == "titulo":
+            st = titulo_turbo(s, "[ ? ]", cols_code)
+            times = [t + i * 0.03 for i in range(len(s))]
+            times += [times[-1] + 0.003 * (i + 1) for i in range(len(st) - len(s))]
+            sp = Typed(st, times)
+        else:
+            sp = machine(s, t, 0.009)
+        linhas.append((kind, sp))
+        t = sp.end + 0.05
+    t += 0.15
+    opts = {}
+    for L in LETTERS:
+        s = f"{L}  {OPCOES[L][2]}"
+        times = [t + i * 0.03 for i in range(3)] + [t + 0.09 + i * 0.008 for i in range(len(s) - 3)]
+        opts[L] = Typed(s, times)
+        t = opts[L].end + 0.08
+    tl["code"], tl["opts"] = linhas, opts
+    tl["prompt_t"] = t + 0.1
+    blocks = []
+    for idx, (k, T) in enumerate(BLOCOS_T):
+        end = BLOCOS_T[idx + 1][1] if idx + 1 < len(BLOCOS_T) else SCENE3_T
+        i0 = _first[k]
+        b = dict(L=k, T=T, end=end, focus=[], trace=[], tr_t=[], cmd=None, res_t=None, ok=None,
+                 efeito=None, sweep=True, zin=T + 0.35, zout=T + 0.35, zmin=CAM_ZMIN_BUG, extra_stills=[])
+        if k in ("antes", "depois"):
+            n, trecho = FOCO_ANTES if k == "antes" else FOCO_DEPOIS
+            zout = TEMPOS[i0 + 1][0]
+            run_end = RES[k]
+            t_real = MEDICAO[k]
+            texto = f"{RODAR} {k}"
+            c0 = zout + 0.3
+            if k == "depois":                     # instantâneo: digita perto do fim da fala
+                c0 = max(c0, run_end - 0.45 - len(texto) * 0.06)
+            cmd = _cmd_tempo(texto, c0, run_end - 0.3, rng)
+            start = cmd.end + 0.15
+            avail = max(0.05, run_end - start)
+            if t_real <= avail:                   # cronômetro em tempo real
+                run0, kfac = run_end - t_real, 1.0
+            else:                                 # não cabe na fala: acelerado (e avisado na tela)
+                run0, kfac = start, t_real / avail
+            b.update(focus=[(linha_turbo(k, n), trecho)], zout=zout, cmd=cmd, run0=run0,
+                     run_end=run_end, kfac=kfac, t_real=t_real)
+            b["extra_stills"] = [(run0 + run_end) / 2, run_end + 0.12]
+        elif k == "placar":
+            res_t = RES["placar"]
+            l1 = machine(f"ANTES   {fmt_t(MEDICAO['antes'])}", T + 0.3, 0.02)
+            l2 = machine(f"DEPOIS  {fmt_t(MEDICAO['depois'])}", l1.end + 0.1, 0.02)
+            fx = machine(f"-> {RAZAO:.0f}x MAIS RÁPIDO", max(l2.end + 0.2, res_t - 0.9), 0.02)
+            b.update(placar=(l1, l2, fx), res_t=res_t, efeito="passou", ok=True, run0=T + 0.3)
+        elif k == "licao":
+            fim = TEMPOS[i0][1]
+            cmd = _cmd_tempo(LICAO, T + 0.4, max(T + 1.0, fim - 0.5), rng)
+            b.update(cmd=cmd, sweep=False)
+            b["extra_stills"] = [cmd.end + 0.3]
         blocks.append(b)
     tl["blocks"] = blocks
 
@@ -1653,8 +1790,199 @@ class SceneSaida(Scene):
                 teletipo(b["out"], 0.04)
 
 
+class SceneTurbo(Scene):
+    """Antes e depois: a versão lenta e a rápida, cronômetro real e as 4 faixas A-D."""
+
+    def layout(self, top, log_y, ch):
+        n = len(turbo_linhas())
+        used = (n + 4 + PROMPT_ROWS) * ch
+        wsum = GAPS["hdr"] + GAPS["opt"] + GAPS["prompt"] + GAPS["log"]
+        unit = max(0.0, (log_y - top) - used) / wsum
+        self.code_y = top + GAPS["hdr"] * unit
+        self.opt_y0 = self.code_y + n * ch + GAPS["opt"] * unit
+        self.prompt_y = self.opt_y0 + 4 * ch + GAPS["prompt"] * unit
+
+    def alvo(self, b, li, tok):
+        line = turbo_linhas()[li][1]
+        pos = line.find(tok)
+        assert pos >= 0, f"trecho não encontrado: {tok!r} em {line!r}"
+        return self.code_y + li * LAYOUT["ch"] + LAYOUT["ch"] / 2, pos, pos
+
+    def bloco(self, k):
+        return next((b for b in self.tl["blocks"] if b["L"] == k), None)
+
+    def status_run(self, k, t):
+        b = self.bloco(k)
+        if t < b["run0"]:
+            return "[ ? ]", None
+        if t < b["run_end"]:
+            anim = ["[ .   ]", "[ ..  ]", "[ ... ]", "[  .. ]", "[   . ]"]
+            return anim[int((t - b["run0"]) / 0.11) % len(anim)], None
+        return f"[ {fmt_t(b['t_real'])} ]", b["run_end"]
+
+    def draw_world(self, d, t):
+        g = self.g_code
+        ch = g.ch
+        fb = self.focus(t)
+        pl = self.bloco("placar")
+        foco_li = None
+        if fb is not None and fb["focus"] and fb["zin"] <= t < fb["zout"] + CAM_EASE:
+            foco_li = fb["focus"][0][0]
+        nome_bloco = {"ANTES": "antes", "DEPOIS": "depois"}
+        for i, (kind, sp) in enumerate(self.tl["code"]):
+            if kind == "vazio":
+                continue
+            y = self.code_y + i * ch
+            s = sp.text[:sp.n(t)]
+            k = 1.0 if (foco_li is None or foco_li == i) else 0.45
+            boost = 1.3 if (kind == "depois" and 0 <= t - pl["res_t"] - 0.06 * i < 0.16) else 1.0
+            if kind == "titulo":
+                nome = sp.text.split(" ")[0]
+                if sp.n(t) < len(sp.text):
+                    self.txt(d, g, g.x(0), y, s[:len(nome)], BRIGHT * k)
+                    self.txt(d, g, g.x(len(nome)), y, s[len(nome):], DIM * k)
+                    continue
+                st, t_fim = self.status_run(nome_bloco[nome], t)
+                line = titulo_turbo(nome, st, self.cols_code)
+                cs = len(line) - len(st)
+                self.txt(d, g, g.x(0), y, nome, BRIGHT * k)
+                self.txt(d, g, g.x(len(nome)), y, line[len(nome):cs], DIM * k)
+                if t_fim is not None:
+                    lv = 0.7 if nome == "ANTES" else 1.0
+                    self.inverse(d, g, g.x(cs), y, st, 1.25 if t - t_fim < 0.10 else lv)
+                else:
+                    self.txt(d, g, g.x(cs), y, st, (NORM if st == "[ ? ]" else BRIGHT) * k)
+            else:
+                lvl = (NORM * 0.8 if kind == "prep" else NORM) * k
+                self.txt(d, g, g.x(0), y, s, (BRIGHT if foco_li == i else lvl) * boost)
+        if fb is not None and fb["L"] in ("antes", "depois"):
+            for (a, b_, li, pos, n) in fb["segs"]:
+                if a - 0.05 <= t < b_ + 0.15:
+                    line = turbo_linhas()[li][1]
+                    self.inverse(d, g, g.x(pos), self.code_y + li * ch, line[pos:pos + n],
+                                 1.25 if t - a < 0.08 else 1.0, raw=True)
+        # as 4 faixas
+        for j, L in enumerate(LETTERS):
+            y = self.opt_y0 + j * ch
+            sp = self.tl["opts"][L]
+            s = sp.text[:sp.n(t)]
+            if not s:
+                continue
+            if t >= pl["res_t"]:
+                if L == CORRETA:
+                    self.inverse(d, g, g.x(0), y, L, 1.25 if t - pl["res_t"] < 0.10 else 1.0)
+                    bo = 1.3 if 0 <= t - pl["res_t"] - 0.15 < 0.3 else 1.0
+                    self.txt(d, g, g.x(3), y, s[3:], BRIGHT * bo)
+                else:
+                    self.txt(d, g, g.x(0), y, s, DIM)
+            else:
+                self.txt(d, g, g.x(0), y, s[:1], BRIGHT)
+                self.txt(d, g, g.x(3), y, s[3:], NORM)
+        self.draw_console(d, t)
+
+    def draw_console(self, d, t):
+        g = self.g_code
+        ys = [self.prompt_y + r * g.ch for r in range(PROMPT_ROWS)]
+        an, pl, lc = self.bloco("antes"), self.bloco("placar"), self.bloco("licao")
+        if t < an["cmd"].times[0] - 0.35:                       # espera + contagem regressiva
+            if t >= self.tl["prompt_t"]:
+                self.txt(d, g, g.x(0), ys[0], ">", BRIGHT)
+                if blink(t - self.tl["prompt_t"]):
+                    self.cursor(d, g, g.x(2), ys[0])
+            c0, c1 = self.tl["count"]
+            if c0 <= t < c1:
+                rem = c1 - t
+                nb = int(round(10 * rem / (c1 - c0)))
+                self.txt(d, g, g.x(2), ys[1], "AGUARDANDO RESPOSTA", NORM)
+                self.txt(d, g, g.x(2), ys[2], "[" + "#" * nb + "." * (10 - nb) + "]", NORM)
+                self.txt(d, g, g.x(15), ys[2], f"{math.ceil(rem):d}s", BRIGHT)
+            return
+        if t < pl["T"]:                                         # uma das execuções
+            b = an
+            dp = self.bloco("depois")
+            if t >= dp["cmd"].times[0] - 0.35:
+                b = dp
+            cmd = b["cmd"]
+            s = cmd.text[:cmd.n(t)]
+            self.txt(d, g, g.x(0), ys[0], "> " + s, BRIGHT)
+            if t < cmd.end + 0.08 or (t >= b["run_end"] and blink(t - b["run_end"])):
+                self.cursor(d, g, g.x(2 + len(s)), ys[0])
+            if t >= b["run0"]:
+                e = min(b["t_real"], (t - b["run0"]) * b["kfac"])
+                fim = t >= b["run_end"]
+                extra = f"  (x{b['kfac']:.0f} acelerado)" if b["kfac"] > 1.05 else ""
+                self.txt(d, g, g.x(2), ys[1], "tempo " + fmt_cron(e) + extra, BRIGHT if not fim else NORM)
+                nb = 20 if fim else int(20 * e / b["t_real"])
+                self.txt(d, g, g.x(2), ys[2], "[" + "#" * nb + "." * (20 - nb) + "]", NORM)
+                if fim:
+                    lv = 1.25 if t - b["run_end"] < 0.08 else BRIGHT
+                    self.txt(d, g, g.x(2), ys[3], "-> " + fmt_t(b["t_real"]), lv)
+            return
+        l1, l2, fx = pl["placar"]                               # o placar
+        self.txt(d, g, g.x(0), ys[0], l1.text[:l1.n(t)], NORM)
+        self.txt(d, g, g.x(0), ys[1], l2.text[:l2.n(t)], NORM)
+        lv = 1.25 if 0 <= t - pl["res_t"] < 0.08 else BRIGHT
+        self.txt(d, g, g.x(0), ys[2], fx.text[:fx.n(t)], lv)
+        if lc is not None and t >= lc["cmd"].times[0] - 0.2:
+            c = lc["cmd"]
+            sl = c.text[:c.n(t)]
+            self.txt(d, g, g.x(0), ys[3], "> " + sl, NORM)
+            if t < c.end + 0.08 or blink(t - c.end):
+                self.cursor(d, g, g.x(2 + len(sl)), ys[3], NORM)
+
+    # ---------- áudio
+    def audio_digitacao(self, m, fo, ticks):
+        for kind, sp in self.tl["code"]:
+            if kind == "titulo":
+                for t in sp.times[:3]:
+                    m.add(t, fo.key(), 0.12)
+                ticks(sp.times[3:], 0.03, 0.04, sp.text[3:])
+            elif sp.times:
+                ticks(sp.times, 0.024, 0.05, sp.text)
+        for L in LETTERS:
+            sp = self.tl["opts"][L]
+            m.add(sp.times[0], fo.key(), 0.12)
+            ticks(sp.times[3:], 0.03, 0.04, sp.text[3:])
+
+    def audio_blocos(self, m, fo):
+        def teclas(sp, g=0.13, enter=True):
+            for i, t in enumerate(sp.times):
+                m.add(t, fo.key(), g if sp.text[i] != " " else g * 0.6)
+            if enter:
+                m.add(sp.end + 0.08, fo.key(True), 0.17)
+        for b in self.tl["blocks"]:
+            k = b["L"]
+            if b["sweep"]:
+                relay_degauss(m, b["T"], degauss=False)
+            if k in ("antes", "depois"):
+                teclas(b["cmd"])
+                # o cronômetro andando: ticks finos a ~12 Hz e o "processando"
+                tt = b["run0"]
+                while tt < b["run_end"] - 0.02:
+                    m.add(tt, fo.tick(), 0.03)
+                    tt += 0.083
+                if b["run_end"] - b["run0"] > 0.2:
+                    compute_blips(m, b["run0"], b["run_end"] - 0.05, int(b["T"]))
+                nn = int(0.2 * SR)
+                env_ = np.exp(-np.arange(nn) / SR / 0.06)
+                f = 130.8 if k == "antes" else 1760.0                 # lenta: grave; rápida: aguda
+                sq = signal.sosfilt(lp(2500), polyblep_square(np.full(nn, f))) * env_
+                m.add(b["run_end"], sq, 0.07 if k == "antes" else 0.04, send=0.2)
+            elif k == "placar":
+                for sp in b["placar"]:
+                    for i, t in enumerate(sp.times):
+                        if sp.text[i] != " " and i % 2 == 0:
+                            m.add(t, fo.tick(), 0.05)
+                pass_chord(m, b["res_t"], SCENE3_T - b["res_t"])
+                for j in range(5):
+                    m.add(b["res_t"] + 0.02 + j * 0.018, fo.tick(), 0.05)
+            elif k == "licao":
+                teclas(b["cmd"], 0.10, enter=False)
+
+
 def nova_cena(font_path):
-    return {"bug_hunt": SceneBug, "saida_misteriosa": SceneSaida}.get(FORMATO, Scene)(font_path)
+    return {"bug_hunt": SceneBug, "saida_misteriosa": SceneSaida,
+            "antes_depois": SceneTurbo}.get(FORMATO, Scene)(font_path)
 
 
 # =============================================================================
@@ -2425,7 +2753,97 @@ def testar_saida():
     return ok
 
 
+MED_INI = "# >>> MEDIÇÃO (gerado por gerar_video_crt.py --medir; não editar à mão)"
+MED_FIM = "# <<< MEDIÇÃO"
+
+
+def _cronometra(corpo, repeticoes=3, alvo_min=0.25):
+    """Melhor de N do tempo de UMA execução do corpo (depois do PREPARO, num namespace novo).
+    Corpos rápidos são repetidos até somar `alvo_min` segundos, e o tempo é dividido."""
+    import time
+    code = compile("\n".join(corpo), "<corpo>", "exec")
+    prep = compile("\n".join(PREPARO), "<preparo>", "exec")
+    best = math.inf
+    for _ in range(repeticoes):
+        n = 1
+        while True:
+            ns = {}
+            exec(prep, ns)
+            t0 = time.perf_counter()
+            for _ in range(n):
+                exec(code, ns)
+            dt = time.perf_counter() - t0
+            if dt >= alvo_min or n >= 1 << 22:
+                break
+            n *= 4
+        best = min(best, dt / n)
+    return best
+
+
+def medir_turbo():
+    """Mede as duas versões NESTA máquina e grava MEDICAO no conteúdo (entre marcadores)."""
+    import re
+    import platform
+    import datetime
+    print("medindo ANTES ...")
+    ta = _cronometra(ANTES)
+    print(f"  antes:  {ta:.6f} s  ({fmt_t(ta)})")
+    print("medindo DEPOIS ...")
+    td = _cronometra(DEPOIS)
+    print(f"  depois: {td:.6f} s  ({fmt_t(td)})")
+    print(f"  razão:  {ta / td:.1f}x")
+    cpu = platform.processor() or platform.machine()
+    bloco = "\n".join([
+        MED_INI,
+        f"# Python {platform.python_version()} | {cpu} | {datetime.date.today().isoformat()} | melhor de 3",
+        f"MEDICAO = dict(antes={ta:.6f}, depois={td:.8f})",
+        MED_FIM])
+    with open(CONTEUDO, encoding="utf-8") as f:
+        s = f.read()
+    if MED_INI in s:
+        s = re.sub(re.escape(MED_INI) + r".*?" + re.escape(MED_FIM), lambda m: bloco, s, flags=re.S)
+    else:
+        s = s.rstrip() + "\n\n" + bloco + "\n"
+    with open(CONTEUDO, "w", encoding="utf-8") as f:
+        f.write(s)
+    faixa = [L for L in LETTERS if OPCOES[L][0] <= ta / td < OPCOES[L][1]]
+    print(f"gravado em {CONTEUDO}. A razão cai na faixa {faixa or '(nenhuma!)'}; CORRETA = {CORRETA}.")
+
+
+def testar_turbo():
+    """Antes e depois: as duas versões dão o mesmo resultado; a medição existe e a razão
+    cai na faixa CORRETA (e só nela); os trechos do zoom estão nas linhas."""
+    ok = True
+    var = _C.get("RESULTADO", "n")
+    res = {}
+    for nome, corpo in (("antes", ANTES), ("depois", DEPOIS)):
+        ns = {}
+        exec("\n".join(PREPARO + corpo), ns)
+        res[nome] = ns.get(var)
+    igual = res["antes"] == res["depois"]
+    ok &= igual
+    print(f"  resultado ({var}): antes {res['antes']!r} | depois {res['depois']!r}" + ("" if igual else "   <-- ERRO"))
+    if MEDICAO_FALTA:
+        print("  <-- ERRO: sem MEDICAO; rode --medir")
+        return False
+    print(f"  medição: antes {fmt_t(MEDICAO['antes'])} | depois {fmt_t(MEDICAO['depois'])} | {RAZAO:.1f}x")
+    faixas = [L for L in LETTERS if OPCOES[L][0] <= RAZAO < OPCOES[L][1]]
+    if faixas != [CORRETA]:
+        ok = False
+        print(f"  <-- ERRO: a razão cai em {faixas}, mas CORRETA = {CORRETA}. Ajuste as faixas de OPCOES.")
+    for L in LETTERS:
+        print(f"  {L}: {OPCOES[L][2]:<18} [{OPCOES[L][0]}, {OPCOES[L][1]})" + ("   <- correta" if L == CORRETA else ""))
+    for k, (n, trecho) in (("antes", FOCO_ANTES), ("depois", FOCO_DEPOIS)):
+        if trecho not in turbo_linhas()[linha_turbo(k, n)][1]:
+            ok = False
+            print(f"  <-- ERRO: trecho {trecho!r} não está na linha {n} de {k.upper()}")
+    print("TESTE OK: mesmo resultado, medição real e faixa certa." if ok else "TESTE FALHOU.")
+    return ok
+
+
 def testar(n_aleatorios=5000):
+    if FORMATO == "antes_depois":
+        return testar_turbo()
     if FORMATO == "bug_hunt":
         return testar_bug(n_aleatorios)
     if FORMATO == "saida_misteriosa":
@@ -2552,6 +2970,12 @@ def render_capa(font_path, out):
         linhas = [(l, "c") for l in CODIGO] + [("", None)] + [(f"{L}  {OPCOES[L]}", L) for L in LETTERS]
         ccw = min(24.0, 880.0 / max(len(l) for l, _ in linhas))
         meio = len(linhas) * 2.3 * ccw
+    elif FORMATO == "antes_depois":   # as 2 versões e as 4 faixas (mesmo desenho da saída)
+        saida = True
+        linhas = [(l, "c") for k, l in turbo_linhas() if k in ("titulo", "antes", "depois")] + [("", None)] + \
+                 [(f"{L}  {OPCOES[L][2]}", L) for L in LETTERS]
+        ccw = min(24.0, 880.0 / max(len(l) for l, _ in linhas))
+        meio = len(linhas) * 2.3 * ccw
     else:
         meio = 4 * 60
     alturas = [92, 56, len(titulo) * 120, 64, meio, 64, 60, 110, 52]
@@ -2623,7 +3047,9 @@ def escrever_post(out):
         f"{gancho}\n\n"
         f"{SERIE_TAG}: {META['titulo'].capitalize()}\n"
         + {"bug_hunt": "Onde está o bug? Comenta o número da linha 👇\n\n",
-           "saida_misteriosa": "O que esse código imprime? Comenta A, B, C ou D 👇\n\n"}.get(
+           "saida_misteriosa": "O que esse código imprime? Comenta A, B, C ou D 👇\n\n",
+           "antes_depois": "Quantas vezes mais rápido? Chuta nos comentários: A, B, C ou D 👇 "
+                           "(tempos medidos de verdade)\n\n"}.get(
             FORMATO, "Só uma das 4 opções funciona. Comenta A, B, C ou D 👇\n\n") +
         "Erro comum em Python que cai em entrevista de programação. "
         "Se você é Python iniciante, salva pra treinar.")
@@ -2641,7 +3067,8 @@ A primeira frase é um gancho: diga com intriga, como quem conta um segredo.
 {tom} O "Passou!" final sai com energia."""
 TOM_VOZ = {"quiz": "Nas opções erradas, use o tom de quem pegou a pegadinha.",
            "bug_hunt": "Nos suspeitos, tom de investigação; ao achar o bug, tom de quem pegou o culpado.",
-           "saida_misteriosa": "No passo a passo, tom de quem revela um truque; ao eliminar as erradas, tom de pegadinha."}
+           "saida_misteriosa": "No passo a passo, tom de quem revela um truque; ao eliminar as erradas, tom de pegadinha.",
+           "antes_depois": "Na versão lenta, tom de impaciência enquanto o cronômetro corre; na rápida, tom de espanto."}
 
 
 def escrever_roteiro(out):
@@ -2698,6 +3125,16 @@ def escrever_roteiro(out):
                         "licao": "a linha corrigida e a saída nova"}[k]
             ev.append((T, f"{T:6.2f}         tela       {nome}"))
         ev.append((RES["revela"], f"{RES['revela']:6.2f}         tela       [ PASSOU ]  a saída real é a opção {CORRETA}"))
+    if FORMATO == "antes_depois":
+        for k, T in BLOCOS_T:
+            nome = {"antes": f"versão lenta: zoom e depois roda ({fmt_t(MEDICAO['antes'])})",
+                    "depois": f"versão rápida: zoom e depois roda ({fmt_t(MEDICAO['depois'])})",
+                    "placar": f"placar: {RAZAO:.0f}x mais rápido",
+                    "licao": "a lição é digitada no console"}[k]
+            ev.append((T, f"{T:6.2f}         tela       {nome}"))
+        for k in ("antes", "depois"):
+            ev.append((RES[k], f"{RES[k]:6.2f}         tela       o cronômetro para em {fmt_t(MEDICAO[k])}"))
+        ev.append((RES["placar"], f"{RES['placar']:6.2f}         tela       [ PASSOU ]  faixa {CORRETA}: {OPCOES[CORRETA][2]}"))
     for L, T in RESOLVE:
         o = OPTIONS[L]
         ev.append((T, f"{T:6.2f}         tela       bloco da opção {L}: varredura + zoom no trecho"))
@@ -2743,7 +3180,15 @@ def main():
     ap.add_argument("--narracao", type=str, default=NARRACAO_PADRAO,
                     help="WAV da narração; com NARRACAO no conteúdo, gera também video_com_narracao.mp4")
     ap.add_argument("--forcar", action="store_true", help="renderiza mesmo fora de 65 a 70 s")
+    ap.add_argument("--medir", action="store_true", help="antes e depois: mede as 2 versões nesta máquina")
     args = ap.parse_args()
+    if args.medir:
+        if FORMATO != "antes_depois":
+            sys.exit("--medir só vale para o formato antes_depois")
+        medir_turbo()
+        return
+    if FORMATO == "antes_depois" and MEDICAO_FALTA and not args.testar:
+        sys.exit("Sem MEDICAO no conteúdo: rode primeiro com --medir (mede de verdade nesta máquina).")
 
     print(f"{ID} :: {SERIE_TAG} :: {DUR:.2f} s (Cena 3 em {SCENE3_T:.2f} s; tempos "
           f"{'ESTIMADOS pelo roteiro' if ESTIMADO else 'da narração'})")
