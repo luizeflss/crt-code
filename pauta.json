@@ -1,0 +1,501 @@
+{
+  "meta": {
+    "versao": 1,
+    "atualizado_em": "2026-11-14",
+    "series": {
+      "quiz": { "rotulo": "QUIZ", "proximo_numero": 1 },
+      "bug_hunt": { "rotulo": "BUG", "proximo_numero": 1 },
+      "saida_misteriosa": { "rotulo": "SAÍDA", "proximo_numero": 1 },
+      "antes_depois": { "rotulo": "TURBO", "proximo_numero": 1 }
+    },
+    "letras_corretas_usadas": ["B", "C", "A", "D", "C"],
+    "ja_produzidos_formato_antigo": [
+      { "fonte": "LeetCode 242 - Valid Anagram", "formato": "quiz", "letra_correta": "C", "duracao_s": 60 }
+    ],
+    "regras": [
+      "Próximo de um formato = primeiro item 'pendente' daquele formato, na ordem da lista.",
+      "Na produção: numero = series[formato].proximo_numero, depois incrementa.",
+      "letra_correta: diferente das 2 últimas de letras_corretas_usadas; registrar no item e no fim da lista.",
+      "Título na tela: '<rotulo> #<numero 2 dígitos> :: <titulo>'. Nunca 'LeetCode' na tela.",
+      "Status: pendente -> produzido (produzido_em) -> postado (postado_em). Commit a cada mudança."
+    ]
+  },
+  "desafios": [
+    {
+      "id": "quiz-two-sum",
+      "formato": "quiz",
+      "tema_serie": null,
+      "titulo": "QUAL ACHA O PAR CERTO?",
+      "gancho": "Três destes two sums mentem pra você.",
+      "fonte": { "tipo": "leetcode", "numero": 1, "nome": "Two Sum" },
+      "dificuldade": "facil",
+      "ideia": "Dict de complementos. Pegadinhas: inserir antes de procurar ([3,2,4], 6 -> [0,0]); range(len-1) no laço interno; devolver valores em vez de índices.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "quiz-valid-parentheses",
+      "formato": "quiz",
+      "tema_serie": null,
+      "titulo": "OS PARÊNTESES FECHAM?",
+      "gancho": "Dois parênteses abertos... e a função diz que está tudo certo.",
+      "fonte": { "tipo": "leetcode", "numero": 20, "nome": "Valid Parentheses" },
+      "dificuldade": "facil",
+      "ideia": "Pilha. Pegadinhas: esquecer 'return not pilha' ('((' -> True); pop sem checar vazio (')' -> IndexError); contar em vez de empilhar ('([)]' -> True).",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "quiz-best-time-stock",
+      "formato": "quiz",
+      "tema_serie": null,
+      "titulo": "COMPRA BARATO, VENDE CARO",
+      "gancho": "Esse código vende a ação antes de comprar.",
+      "fonte": { "tipo": "leetcode", "numero": 121, "nome": "Best Time to Buy and Sell Stock" },
+      "dificuldade": "facil",
+      "ideia": "Mínimo corrente + maior lucro. Pegadinhas: max(p) - min(p) ignora a ordem ([5,1] -> 4, esperado 0); lucro inicial negativo; atualizar o mínimo só no fim.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "quiz-binary-search",
+      "formato": "quiz",
+      "tema_serie": null,
+      "titulo": "A BUSCA BINÁRIA QUE ERRA",
+      "gancho": "Uma lista com um elemento só... e a busca binária não acha.",
+      "fonte": { "tipo": "leetcode", "numero": 704, "nome": "Binary Search" },
+      "dificuldade": "facil",
+      "ideia": "lo <= hi. Pegadinhas: 'while lo < hi' ([5], 5 -> -1); 'hi = mid' com '<=' (laço infinito); 'lo = mid' (laço infinito).",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "quiz-maximum-subarray",
+      "formato": "quiz",
+      "tema_serie": null,
+      "titulo": "A MAIOR SOMA SEGUIDA",
+      "gancho": "Todos os números são negativos... e a resposta dá zero.",
+      "fonte": { "tipo": "leetcode", "numero": 53, "nome": "Maximum Subarray" },
+      "dificuldade": "medio",
+      "ideia": "Kadane. Pegadinhas: best = 0 ([-3,-1] -> 0, esperado -1); zerar cur antes de comparar; cur = max(cur, x) sem somar.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "quiz-valid-palindrome",
+      "formato": "quiz",
+      "tema_serie": null,
+      "titulo": "É PALÍNDROMO OU NÃO?",
+      "gancho": "Zero e P. Palíndromo? Uma dessas funções jura que sim.",
+      "fonte": { "tipo": "leetcode", "numero": 125, "nome": "Valid Palindrome" },
+      "dificuldade": "facil",
+      "ideia": "Filtrar isalnum + lower. Pegadinhas: isalpha descarta dígitos ('0P' -> True); esquecer lower ('Aa' -> False); comparar só metade errada.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "quiz-remove-duplicates",
+      "formato": "quiz",
+      "tema_serie": null,
+      "titulo": "QUANTOS SOBRAM?",
+      "gancho": "Tira as repetições... e some um número no caminho.",
+      "fonte": { "tipo": "leetcode", "numero": 26, "nome": "Remove Duplicates from Sorted Array" },
+      "dificuldade": "facil",
+      "ideia": "Dois ponteiros in-place. Pegadinhas: devolver k em vez de k+1; comparar com nums[i-1] já sobrescrito; começar k em 1 e escrever em k+1.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "quiz-move-zeroes",
+      "formato": "quiz",
+      "tema_serie": "erros_de_iniciante",
+      "titulo": "OS ZEROS PRO FIM",
+      "gancho": "Mexer na lista enquanto percorre. O clássico.",
+      "fonte": { "tipo": "leetcode", "numero": 283, "nome": "Move Zeroes" },
+      "dificuldade": "facil",
+      "ideia": "Ponteiro de escrita. Pegadinhas: remove+append dentro do for (pula zeros seguidos); sorted com key que perde a ordem; troca com índice errado.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "quiz-search-insert",
+      "formato": "quiz",
+      "tema_serie": null,
+      "titulo": "ONDE ENTRA O NÚMERO?",
+      "gancho": "A busca termina... mas devolve o ponteiro errado.",
+      "fonte": { "tipo": "leetcode", "numero": 35, "nome": "Search Insert Position" },
+      "dificuldade": "facil",
+      "ideia": "Busca binária devolvendo lo. Pegadinhas: devolver hi; devolver mid; '<' no while e alvo maior que todos.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "quiz-climbing-stairs",
+      "formato": "quiz",
+      "tema_serie": null,
+      "titulo": "DE QUANTOS JEITOS SE SOBE?",
+      "gancho": "Uma escada de um degrau... e a função erra.",
+      "fonte": { "tipo": "leetcode", "numero": 70, "nome": "Climbing Stairs" },
+      "dificuldade": "facil",
+      "ideia": "Fibonacci iterativo. Pegadinhas: a, b = 0, 1 deslocado (n=1 -> 0); range(n-1) a mais; devolver a em vez de b.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "quiz-majority-element",
+      "formato": "quiz",
+      "tema_serie": null,
+      "titulo": "QUEM É A MAIORIA?",
+      "gancho": "Um voto de cada vez. Quem vence?",
+      "fonte": { "tipo": "leetcode", "numero": 169, "nome": "Majority Element" },
+      "dificuldade": "facil",
+      "ideia": "Boyer-Moore. Pegadinhas: trocar o candidato depois de decrementar; count inicial 1; devolver o último elemento.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "quiz-length-last-word",
+      "formato": "quiz",
+      "tema_serie": "erros_de_iniciante",
+      "titulo": "O ESPAÇO NO FINAL",
+      "gancho": "Um espaço no fim da frase quebra três destas funções.",
+      "fonte": { "tipo": "leetcode", "numero": 58, "nome": "Length of Last Word" },
+      "dificuldade": "facil",
+      "ideia": "split() sem argumento. Pegadinhas: split(' ')[-1] ('fly me   ' -> 0); contar de trás sem pular espaços; rstrip esquecido.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "quiz-is-subsequence",
+      "formato": "quiz",
+      "tema_serie": null,
+      "titulo": "ESTÁ DENTRO, NA ORDEM?",
+      "gancho": "As letras estão lá... mas fora de ordem.",
+      "fonte": { "tipo": "leetcode", "numero": 392, "nome": "Is Subsequence" },
+      "dificuldade": "facil",
+      "ideia": "Dois ponteiros. Pegadinhas: 'all(c in t for c in s)' ignora a ordem ('ba','abc' -> True); avançar os dois ponteiros sempre; s vazio.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "quiz-palindrome-number",
+      "formato": "quiz",
+      "tema_serie": null,
+      "titulo": "O NÚMERO ESPELHADO",
+      "gancho": "Menos cento e vinte e um. Palíndromo?",
+      "fonte": { "tipo": "leetcode", "numero": 9, "nome": "Palindrome Number" },
+      "dificuldade": "facil",
+      "ideia": "Inverter com % 10 e // 10. Pegadinhas: não tratar negativo (-121); '/' em vez de '//'; abs(x).",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+
+    {
+      "id": "bug-default-mutavel",
+      "formato": "bug_hunt",
+      "tema_serie": "erros_de_iniciante",
+      "titulo": "A LISTA QUE LEMBRA",
+      "gancho": "Chamei a função duas vezes. A lista lembrou da primeira.",
+      "fonte": { "tipo": "python", "nome": "argumento padrão mutável" },
+      "dificuldade": "facil",
+      "ideia": "def adiciona(item, lista=[]). 2ª chamada devolve [1, 2]. Correção: lista=None.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "bug-reverse-string",
+      "formato": "bug_hunt",
+      "tema_serie": "erros_de_iniciante",
+      "titulo": "INVERTEU... SÓ QUE NÃO",
+      "gancho": "Essa função inverte a lista. Só que a lista continua igual.",
+      "fonte": { "tipo": "leetcode", "numero": 344, "nome": "Reverse String" },
+      "dificuldade": "facil",
+      "ideia": "s = s[::-1] religa o nome local; quem chamou não vê. Correção: s[:] = s[::-1] ou s.reverse().",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "bug-running-sum",
+      "formato": "bug_hunt",
+      "tema_serie": null,
+      "titulo": "O ÍNDICE MENOS UM",
+      "gancho": "Soma acumulada de 1, 2, 3... e o primeiro vira 4.",
+      "fonte": { "tipo": "leetcode", "numero": 1480, "nome": "Running Sum of 1d Array" },
+      "dificuldade": "facil",
+      "ideia": "for i in range(len(nums)): nums[i] += nums[i-1]. Em i=0, nums[-1] é o último ([1,2,3] -> [4,6,9]). Correção: range(1, len(nums)).",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "bug-plus-one",
+      "formato": "bug_hunt",
+      "tema_serie": null,
+      "titulo": "O VAI-UM PERDIDO",
+      "gancho": "Noventa e nove mais um... dá zero zero.",
+      "fonte": { "tipo": "leetcode", "numero": 66, "nome": "Plus One" },
+      "dificuldade": "facil",
+      "ideia": "Propaga o vai-um mas esquece o 1 na frente quando tudo é 9 ([9,9] -> [0,0]). Correção: return [1] + digits.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "bug-strstr",
+      "formato": "bug_hunt",
+      "tema_serie": null,
+      "titulo": "A ÚLTIMA POSIÇÃO",
+      "gancho": "A palavra está bem ali no fim. E a busca diz menos um.",
+      "fonte": { "tipo": "leetcode", "numero": 28, "nome": "Find the Index of the First Occurrence in a String" },
+      "dificuldade": "facil",
+      "ideia": "range(len(h) - len(n)) sem +1 ('abc','c' -> -1). Correção: range(len(h) - len(n) + 1).",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "bug-remove-no-loop",
+      "formato": "bug_hunt",
+      "tema_serie": "erros_de_iniciante",
+      "titulo": "REMOVER ENQUANTO ANDA",
+      "gancho": "Mandei remover todos os pares. Sobrou um par.",
+      "fonte": { "tipo": "python", "nome": "remover itens durante a iteração" },
+      "dificuldade": "facil",
+      "ideia": "for x in nums: if x % 2 == 0: nums.remove(x) ([2,4,6] -> [4]). Correção: list comprehension ou iterar sobre cópia.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "bug-fizzbuzz",
+      "formato": "bug_hunt",
+      "tema_serie": "erros_de_iniciante",
+      "titulo": "O QUINZE QUE VIROU FIZZ",
+      "gancho": "O FizzBuzz mais famoso do mundo... errado.",
+      "fonte": { "tipo": "leetcode", "numero": 412, "nome": "Fizz Buzz" },
+      "dificuldade": "facil",
+      "ideia": "Testa % 3 antes de % 15, então 15 vira 'Fizz'. Correção: % 15 primeiro (ou concatenar).",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "bug-single-number",
+      "formato": "bug_hunt",
+      "tema_serie": null,
+      "titulo": "O XOR QUE COMEÇA ERRADO",
+      "gancho": "XOR de tudo acha o número sozinho. Quase.",
+      "fonte": { "tipo": "leetcode", "numero": 136, "nome": "Single Number" },
+      "dificuldade": "facil",
+      "ideia": "res = 1 em vez de 0 ([2,2,1] -> 0). Correção: res = 0, elemento neutro do XOR.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "bug-is-vs-igual",
+      "formato": "bug_hunt",
+      "tema_serie": "erros_de_iniciante",
+      "titulo": "IS NÃO É IGUAL",
+      "gancho": "O usuário digitou sim. O if disse que não.",
+      "fonte": { "tipo": "python", "nome": "is vs ==" },
+      "dificuldade": "facil",
+      "ideia": "resposta montada em tempo de execução ('s' + 'im', como viria do input()); if resposta is 'sim' -> False (identidade, não valor). Correção: ==. Evitar inteiros: no Python 3.15, int('1000') is 1000 dá True (cache de inteiros maior).",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "bug-merge-sorted",
+      "formato": "bug_hunt",
+      "tema_serie": null,
+      "titulo": "O QUE FICOU PRA TRÁS",
+      "gancho": "Juntar duas listas ordenadas. Uma delas some.",
+      "fonte": { "tipo": "leetcode", "numero": 88, "nome": "Merge Sorted Array" },
+      "dificuldade": "facil",
+      "ideia": "Merge de trás pra frente com 'while i >= 0 and j >= 0' e sem copiar o resto de nums2 (nums1=[0], m=0, nums2=[1] -> [0]). Correção: while j >= 0.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+
+    {
+      "id": "saida-grade-copiada",
+      "formato": "saida_misteriosa",
+      "tema_serie": "erros_de_iniciante",
+      "titulo": "A GRADE CLONADA",
+      "gancho": "Mudei uma célula. Mudaram três.",
+      "fonte": { "tipo": "python", "nome": "[[0]*3]*3" },
+      "dificuldade": "facil",
+      "ideia": "g = [[0]*3]*3; g[0][0] = 1; print(g) -> [[1, 0, 0], [1, 0, 0], [1, 0, 0]].",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "saida-lambda-no-loop",
+      "formato": "saida_misteriosa",
+      "tema_serie": null,
+      "titulo": "TRÊS LAMBDAS, UM NÚMERO",
+      "gancho": "Três funções. Todas respondem a mesma coisa.",
+      "fonte": { "tipo": "python", "nome": "closure tardia" },
+      "dificuldade": "medio",
+      "ideia": "fs = [lambda: i for i in range(3)]; print([f() for f in fs]) -> [2, 2, 2].",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "saida-mais-igual-lista",
+      "formato": "saida_misteriosa",
+      "tema_serie": "erros_de_iniciante",
+      "titulo": "QUEM MUDOU O X?",
+      "gancho": "Eu só mexi no y. Por que o x mudou?",
+      "fonte": { "tipo": "python", "nome": "alias e +=" },
+      "dificuldade": "facil",
+      "ideia": "x = [1, 2]; y = x; y += [3]; print(x) -> [1, 2, 3]. Contraste no trace: y = y + [3] não mudaria x.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "saida-float",
+      "formato": "saida_misteriosa",
+      "tema_serie": "erros_de_iniciante",
+      "titulo": "0.1 + 0.2",
+      "gancho": "Zero vírgula um mais zero vírgula dois. Fácil, né?",
+      "fonte": { "tipo": "python", "nome": "ponto flutuante" },
+      "dificuldade": "facil",
+      "ideia": "print(0.1 + 0.2 == 0.3) -> False; o trace mostra 0.30000000000000004.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "saida-round",
+      "formato": "saida_misteriosa",
+      "tema_serie": null,
+      "titulo": "ARREDONDA PRA ONDE?",
+      "gancho": "Dois e meio arredonda pra três. Certo?",
+      "fonte": { "tipo": "python", "nome": "round do banqueiro" },
+      "dificuldade": "facil",
+      "ideia": "print(round(2.5), round(3.5)) -> 2 4 (arredonda para o par).",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "saida-dict-chaves",
+      "formato": "saida_misteriosa",
+      "tema_serie": null,
+      "titulo": "TRÊS CHAVES, UMA SÓ",
+      "gancho": "Coloquei três chaves no dicionário. Sobrou uma.",
+      "fonte": { "tipo": "python", "nome": "1 == True == 1.0" },
+      "dificuldade": "medio",
+      "ideia": "d = {1: 'a', True: 'b', 1.0: 'c'}; print(d) -> {1: 'c'} (mesmo hash e igualdade; mantém a 1ª chave, o último valor).",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "saida-slice-passo",
+      "formato": "saida_misteriosa",
+      "tema_serie": null,
+      "titulo": "O FATIAMENTO AO CONTRÁRIO",
+      "gancho": "Python de trás pra frente, pulando de dois em dois.",
+      "fonte": { "tipo": "python", "nome": "slice com passo negativo" },
+      "dificuldade": "facil",
+      "ideia": "print('python'[::-2]) -> nhy.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "saida-gerador-esgota",
+      "formato": "saida_misteriosa",
+      "tema_serie": null,
+      "titulo": "A SEGUNDA SOMA",
+      "gancho": "Somei a mesma coisa duas vezes. Deu diferente.",
+      "fonte": { "tipo": "python", "nome": "gerador esgotado" },
+      "dificuldade": "medio",
+      "ideia": "g = (x*x for x in range(3)); print(sum(g), sum(g)) -> 5 0.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "saida-finally",
+      "formato": "saida_misteriosa",
+      "tema_serie": null,
+      "titulo": "QUEM RETORNA POR ÚLTIMO",
+      "gancho": "A função dá return um. E devolve dois.",
+      "fonte": { "tipo": "python", "nome": "return no finally" },
+      "dificuldade": "medio",
+      "ideia": "def f(): try: return 1 / finally: return 2; print(f()) -> 2. No Python 3.14+ gera SyntaxWarning (PEP 765): vale citar.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "saida-unbound-local",
+      "formato": "saida_misteriosa",
+      "tema_serie": "erros_de_iniciante",
+      "titulo": "O X QUE SUMIU",
+      "gancho": "O x existe. A função diz que não.",
+      "fonte": { "tipo": "python", "nome": "UnboundLocalError" },
+      "dificuldade": "medio",
+      "ideia": "x = 10; def f(): x += 1; f() -> UnboundLocalError (a atribuição torna x local).",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "saida-lista-vazia-is",
+      "formato": "saida_misteriosa",
+      "tema_serie": "erros_de_iniciante",
+      "titulo": "IGUAIS, MAS NÃO O MESMO",
+      "gancho": "Duas listas vazias. Iguais? Sim. A mesma? Não.",
+      "fonte": { "tipo": "python", "nome": "== vs is" },
+      "dificuldade": "facil",
+      "ideia": "print([] == [], [] is []) -> True False.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "saida-soma-bool",
+      "formato": "saida_misteriosa",
+      "tema_serie": null,
+      "titulo": "VERDADE MAIS VERDADE",
+      "gancho": "True mais True mais True. Quanto dá?",
+      "fonte": { "tipo": "python", "nome": "bool é int" },
+      "dificuldade": "facil",
+      "ideia": "print(True + True + True) -> 3 (bool é subclasse de int).",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+
+    {
+      "id": "turbo-in-lista-vs-set",
+      "formato": "antes_depois",
+      "tema_serie": "erros_de_iniciante",
+      "titulo": "LISTA OU SET?",
+      "gancho": "Mudei uma letra no código. Ficou milhares de vezes mais rápido.",
+      "fonte": { "tipo": "python", "nome": "busca com in" },
+      "dificuldade": "facil",
+      "ideia": "N buscas com 'x in lista' (O(n) cada) contra 'x in set' (O(1)). Medir de verdade.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "turbo-fib-cache",
+      "formato": "antes_depois",
+      "tema_serie": null,
+      "titulo": "UMA LINHA DE CACHE",
+      "gancho": "Uma linha. De segundos para microssegundos.",
+      "fonte": { "tipo": "leetcode", "numero": 509, "nome": "Fibonacci Number" },
+      "dificuldade": "facil",
+      "ideia": "fib(32) recursivo contra @lru_cache. Medir de verdade.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "turbo-contains-duplicate",
+      "formato": "antes_depois",
+      "tema_serie": null,
+      "titulo": "TEM REPETIDO?",
+      "gancho": "Dois for aninhados. Ou um set.",
+      "fonte": { "tipo": "leetcode", "numero": 217, "nome": "Contains Duplicate" },
+      "dificuldade": "facil",
+      "ideia": "O(n²) com dois laços contra len(set(nums)) != len(nums). Medir com n grande, de verdade.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "turbo-two-sum",
+      "formato": "antes_depois",
+      "tema_serie": null,
+      "titulo": "FORÇA BRUTA OU DICIONÁRIO",
+      "gancho": "A resposta da entrevista que separa júnior de pleno.",
+      "fonte": { "tipo": "leetcode", "numero": 1, "nome": "Two Sum" },
+      "dificuldade": "facil",
+      "ideia": "Força bruta O(n²) contra dict O(n). Medir de verdade.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "turbo-pop0-vs-deque",
+      "formato": "antes_depois",
+      "tema_serie": "erros_de_iniciante",
+      "titulo": "A FILA LENTA",
+      "gancho": "Tirar o primeiro da fila. Parece inofensivo.",
+      "fonte": { "tipo": "python", "nome": "list.pop(0) vs deque.popleft()" },
+      "dificuldade": "facil",
+      "ideia": "Esvaziar uma lista grande com pop(0) (O(n) cada) contra deque.popleft(). Medir de verdade.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "turbo-count-vs-counter",
+      "formato": "antes_depois",
+      "tema_serie": null,
+      "titulo": "CONTAR SEM RECONTAR",
+      "gancho": "Contar palavras do jeito óbvio é o jeito lento.",
+      "fonte": { "tipo": "python", "nome": "list.count em laço vs Counter" },
+      "dificuldade": "facil",
+      "ideia": "{w: lista.count(w) for w in lista} (O(n²)) contra collections.Counter (O(n)). Medir de verdade.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    },
+    {
+      "id": "turbo-crivo",
+      "formato": "antes_depois",
+      "tema_serie": null,
+      "titulo": "O CRIVO DE 2 MIL ANOS",
+      "gancho": "Um algoritmo grego de dois mil anos ganha do seu for.",
+      "fonte": { "tipo": "leetcode", "numero": 204, "nome": "Count Primes" },
+      "dificuldade": "medio",
+      "ideia": "Divisão por tentativa contra Crivo de Eratóstenes até n grande. Medir de verdade.",
+      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+    }
+  ]
+}

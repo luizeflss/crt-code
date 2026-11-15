@@ -1,0 +1,131 @@
+# crt_code — contexto do projeto
+
+Fábrica de vídeos curtos para o perfil **`crt_code`** no TikTok: um canal "dark" (sem rosto) com desafios de Python, na estética de um terminal **CRT P3 âmbar**. Cada vídeo é renderizado inteiro por um script Python (imagem, efeitos e trilha sintetizada). A narração vem de um WAV gravado à parte.
+
+Converse com o usuário em **português do Brasil**.
+
+## Meta do canal
+- **10 a 15 vídeos por semana** (cerca de 2 por dia).
+- Objetivo: **monetizar** pelo Creator Rewards Program. Para isso o vídeo precisa:
+  - ter **mais de 1 min**;
+  - ser original.
+- A conta também precisa chegar a 10 mil seguidores e 100 mil views em 30 dias.
+
+## Decisões em vigor (prevalecem sobre `docs/model.md`)
+O `docs/model.md` (Prompt Mestre v3) ainda descreve vídeos de 60,0 s com "LEETCODE" no cabeçalho. **Onde houver conflito, vale esta lista:**
+
+| Tema | Decisão |
+|---|---|
+| Duração | **65 a 70 s**, em todos os formatos. Vídeos de 60,0 s **não** monetizam |
+| Gancho | uma frase de gancho **já no segundo 0**. O CRT liga em ~0,3 s |
+| Título na tela | **sem "LeetCode"**. Fala do bug ou do tema, com série numerada (ex.: `BUG #07`). O LeetCode é só fonte |
+| Comentário | antes da revelação, a narração pede "comenta A, B, C ou D" |
+| Narração | Google AI Studio, voz **Aoede** (feminina, pt-BR). O usuário baixa o WAV direto do AI Studio e o coloca em `entrada/`. A ElevenLabs foi descartada |
+| Capa | gerada pelo script, no estilo CRT, em 1080x1920 |
+| Legenda do post | `post.txt` gerado junto com o vídeo, com SEO: "python iniciante", "erro comum python", "entrevista de programação" |
+| Sessões | um lote de **2 a 3 vídeos por sessão**. No máximo 1 folha de frames de conferência por vídeo |
+| Git | **commit e push a cada etapa concluída** (repositório privado no GitHub) |
+
+## Formatos (mesma estética, 65 a 70 s)
+1. **Quiz**: 4 opções, 3 incorretas e 1 correta, testadas de verdade. É o formato do motor atual.
+2. **Bug hunt**: 1 código e a pergunta "onde está o bug?".
+   - A câmera "suspeita" de 2 ou 3 linhas e faz zoom no bug.
+   - A linha corrigida é redigitada e vira PASSOU.
+   - Para passar de 1 min: 2 rodadas ou uma explicação maior.
+3. **Saída misteriosa**: "o que este código imprime?", com 4 saídas como opções.
+   - O trace variável por variável é o destaque.
+   - No final, o console imprime a saída real.
+4. **Antes e depois**: a versão lenta contra a rápida, com um cronômetro no console que mostra **tempos medidos de verdade**.
+
+"Erros de iniciante" é um **tema de série**, não um formato: entra em qualquer um dos quatro. Na pauta, é o campo `tema_serie`.
+
+## Estrutura do repositório
+```
+CLAUDE.md                        # este arquivo
+.claude/skills/<nome>/SKILL.md   # skills do projeto (passo 3 em diante)
+engine/gerar_video_crt.py        # motor (v3 + correções do LC242)
+engine/VT323-Regular.ttf         # fonte (OFL)
+pauta.json                       # banco de desafios + status
+docs/STYLE.md                    # estética CRT (referência visual e sonora)
+docs/model.md                    # Prompt Mestre v3 (layout, cenas, checagens)
+docs/PASSAGEM_DE_BASTAO.md       # decisões e ordem de construção
+entrada/                         # WAVs do AI Studio        (fora do git)
+saida/<id>/                      # vídeo, capa, post.txt, roteiro   (fora do git)
+requirements.txt
+```
+
+## Ambiente (Windows, Ryzen 7 5700G)
+- O Python é o **3.15**, num venv local em `.venv/`, fora do git. O ffmpeg vem do pacote `imageio-ffmpeg`.
+- Instalação:
+  ```
+  python -m venv .venv
+  .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+  ```
+- Uso, a partir da raiz do repositório:
+  ```
+  .\.venv\Scripts\python.exe engine\gerar_video_crt.py --stills 20,59      # PNGs de conferência
+  .\.venv\Scripts\python.exe engine\gerar_video_crt.py --workers 8         # render completo
+  ```
+- No render completo, use `--workers 8` (núcleos físicos). Um still leva ~30 s, porque aquece o afterglow.
+- O motor procura a fonte ao lado do script (`engine/`).
+
+## Pauta (`pauta.json`)
+- `meta`: as séries e seus próximos números, as letras corretas já usadas e as regras de escolha.
+- `desafios`: a lista, em ordem de prioridade dentro de cada formato. Campos:
+  - `id`: também é o nome da pasta em `saida/`;
+  - `formato`: `quiz` | `bug_hunt` | `saida_misteriosa` | `antes_depois`;
+  - `tema_serie` (pode ser `null`), `titulo` (sem número), `gancho`, `fonte`, `dificuldade`, `ideia`;
+  - `letra_correta` e `numero`: preenchidos na produção;
+  - `status`: `pendente` → `produzido` → `postado`, com as datas `produzido_em` e `postado_em`.
+- "Faz o próximo quiz" = o primeiro `pendente` daquele formato.
+  - Na produção, atribua o `numero` da série e incremente `meta.series`.
+  - Escolha uma `letra_correta` diferente das últimas (ver `meta.letras_corretas_usadas`) e registre-a.
+  - Marque `produzido`, com a data, e faça commit.
+- Quando o usuário avisar que postou, marque `postado` e faça commit.
+
+## Fluxo de produção (alvo)
+1. O usuário pede: "faz o próximo quiz" (ou bug hunt, saída misteriosa, antes e depois).
+2. Claude entrega em `saida/<id>/`:
+   - o roteiro do AI Studio;
+   - o vídeo sem voz;
+   - a capa;
+   - o `post.txt`.
+
+   A pauta fica como `produzido`.
+3. O usuário gera a voz (Aoede), salva o WAV em `entrada/` e avisa.
+4. Claude encaixa a voz e gera o vídeo final em `saida/<id>/`.
+5. O usuário agenda no TikTok Studio e avisa. A pauta fica como `postado` (commit).
+
+## Lições aprendidas (não repetir erros)
+- **Narração:**
+  - O TTS lê em ~45 s um texto "de 52 s". Conte ~140 a 150 palavras para cada 50 s de fala e **recalcule para 65 a 70 s**.
+  - **Cada opção tem 2 frases.** A 1ª é o bug, dita durante o zoom. A 2ª é o teste, dita durante a execução e terminando na palavra do resultado.
+- **Encaixe da voz:**
+  - Detecte as frases pela energia (janelas de 10 ms, limiar de −32 a −38 dB) e descarte o silêncio do começo e do fim.
+  - **Calcule as janelas dos blocos pela fala real**, ajustando `RESOLVE` e `SCENE3_T`.
+  - Se faltar tempo, encurte as pausas. Em último caso, acelere até 1,10x com `atempo`.
+  - FALHOU e PASSOU caem na palavra do resultado.
+- **Safe zone:** 0 pixels acesos fora de X 50–910 × Y 220–1590, **incluindo a transformação final**. Cuidado com acentos no topo e com letras "afundando" perto do LOG.
+- **LOG:** no máximo 2 linhas, cada uma com `colunas − 10` caracteres. O script dá erro se passar.
+- **Câmera:**
+  - Abre o enquadramento para mostrar a linha desde o começo, quando possível (`z_fit`).
+  - Durante o movimento, o afterglow fica curto (τ 0,022).
+- **Quiz:**
+  - Teste as 4 opções contra uma referência em milhares de entradas. Cada incorreta precisa falhar **exatamente** no input mostrado.
+  - Varie a letra correta entre vídeos.
+- **Antes e depois:** os tempos do cronômetro são **medidos de verdade** nesta máquina, nunca inventados.
+
+## Estado da construção (`docs/PASSAGEM_DE_BASTAO.md`, seção 5)
+- [x] 0. Dependências + render de teste no Windows
+- [x] 1. Estrutura do repositório, `CLAUDE.md`, `pauta.json`
+- [ ] 2. Motor:
+  - 65 a 70 s;
+  - gancho;
+  - título por série;
+  - capa automática;
+  - `post.txt`;
+  - testar com 1 quiz.
+- [ ] 3. Skills `crt-nucleo`, `crt-quiz`, `crt-narracao`, `crt-pauta`
+- [ ] 4. Bug hunt, depois a saída misteriosa, depois o antes e depois (um formato por vez, cada um com motor, skill e 1 vídeo de teste)
+
+Mostre o resultado de cada passo ao usuário antes de seguir para o próximo.
