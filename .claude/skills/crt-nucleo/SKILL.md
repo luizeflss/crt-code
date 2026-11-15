@@ -53,7 +53,9 @@ O motor é `engine/gerar_video_crt.py` e cada vídeo é um arquivo `conteudos/<i
      - o ícone redondo e de cor única;
      - `crt_code` e `> SEGUE PRO ...` no fim.
 6. **Safe zone:** `PY engine\gerar_video_crt.py C --checar`. Precisa de **0 pixels fora**. Pode rodar em segundo plano.
-7. **Render:** `PY engine\gerar_video_crt.py C --workers 8`, em segundo plano (~4,5 min). Gera o vídeo e refaz os extras.
+7. **Render:** `PY engine\gerar_video_crt.py C`, em segundo plano (~4,5 min com 8 processos). Gera o vídeo e refaz os extras.
+   - O padrão usa até 8 processos, limitado a ~1 GB de RAM livre por processo.
+   - Se der `MemoryError` ou `malloc failed`, rode de novo com `--workers 4`. Isso acontece quando há jogos ou o navegador abertos.
    - Enquanto renderiza, escreva o conteúdo do próximo vídeo do lote.
 8. **Conferir o MP4:** confirme 1080x1920, 60 fps, nº de frames = duração × 60 e áudio AAC 48 kHz.
    ```
@@ -77,6 +79,7 @@ O motor é `engine/gerar_video_crt.py` e cada vídeo é um arquivo `conteudos/<i
 
 ## Armadilhas já conhecidas
 - **Commits no PowerShell 5.1:** aspas na mensagem quebram os argumentos. Escreva a mensagem num arquivo e use `git commit -F arquivo`.
+- **Saída do motor no PowerShell:** não use `| Select-Object -First N`. Ele fecha o pipe e mata o processo no meio. Para filtrar, use `| Select-String "padrão"`.
 - **Python 3.15:** o cache de inteiros pequenos vai além de 1000, então `int("1000") is 1000` dá `True`. Para exemplos de `is`, use strings montadas em tempo de execução.
 - **Recuo como bug:** no `focus`, inclua os espaços: `"        seen[x] = i"`.
 - **Câmera:** o `focus` precisa estar literalmente na linha indicada. O motor dá erro se não estiver.

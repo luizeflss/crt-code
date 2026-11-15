@@ -47,4 +47,10 @@ Se o usuário salvou com outro nome, renomeie para esse nome ou passe `--wav`.
 ## Detalhes úteis
 - O texto falado de cada fala está no conteúdo, e o roteiro gerado separa os blocos por linha em branco. O TTS costuma fazer pausas mais longas nessas linhas, o que ajuda no encaixe.
 - O motor usa `entrada/<id>.wav` ou, com atempo, o `NARRACAO_ARQUIVO` gravado no conteúdo.
-- O script foi validado com WAVs sintéticos: erro de fronteira ≤ 0,06 s, com e sem atempo. O primeiro WAV real merece uma conferência atenta da folha e do vídeo.
+- **Validação:** com WAVs sintéticos, o erro de fronteira foi ≤ 0,06 s, com e sem atempo.
+- **1º WAV real** (QUIZ #01, AI Studio, Aoede, 24 kHz):
+  - todas as falas ficaram entre 0,87 e 1,37 do estimado;
+  - as 4 pausas mais longas do WAV são exatamente as trocas de bloco (as linhas em branco do roteiro);
+  - as reticências também viram pausas longas, mas o alinhamento por número de palavras acerta mesmo assim.
+- **Resultado medido:** quando a palavra do resultado vem isolada por uma pausa (ex.: "... O de N. Passou!"), o script mede o início dela direto no WAV e marca `(medido)` no relatório.
+- **Cena 3:** o motor garante pelo menos 0,9 s entre o PASSOU e a Cena 3, para o pulso e o acorde caberem.

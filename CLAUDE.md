@@ -77,7 +77,9 @@ requirements.txt
   - `video_sem_narracao.mp4` e `video_com_narracao.mp4`;
   - `capa.png`, `post.txt` e `roteiro_google_ai_studio.txt`;
   - `stills/` e `folha_conferencia.png`.
-- No render completo, use `--workers 8` (núcleos físicos). Cada still aquece o afterglow com 45 frames antes de salvar.
+- O render completo usa até 8 processos (núcleos físicos), limitado a ~1 GB de RAM livre por processo. Se der `MemoryError`, rode com `--workers 4`.
+- Cada still aquece o afterglow com 45 frames antes de salvar.
+- No PowerShell, não passe a saída do motor por `Select-Object -First`: isso mata o processo.
 - O motor procura a fonte ao lado do script (`engine/`).
 
 ## Arquivo de conteúdo (`conteudos/<id>.py`)
@@ -171,7 +173,7 @@ Abertura e fim:
   - capa automática;
   - `post.txt`;
   - testado com 1 quiz (`quiz-two-sum`, QUIZ #01).
-- [x] 3. Skills `crt-nucleo`, `crt-quiz`, `crt-narracao`, `crt-pauta`, mais `encaixar_narracao.py` e `pauta.py`. O encaixe foi validado com WAV sintético; o 1º WAV real ainda não chegou.
+- [x] 3. Skills `crt-nucleo`, `crt-quiz`, `crt-narracao`, `crt-pauta`, mais `encaixar_narracao.py` e `pauta.py`. O encaixe foi validado com WAV sintético e com o 1º WAV real (QUIZ #01).
 - [ ] 4. Bug hunt, depois a saída misteriosa, depois o antes e depois (um formato por vez, cada um com motor, skill e 1 vídeo de teste)
 
 Mostre o resultado de cada passo ao usuário antes de seguir para o próximo.

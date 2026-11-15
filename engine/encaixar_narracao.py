@@ -46,7 +46,10 @@ def carregar_motor(conteudo):
 
 
 def ler_wav(path):
-    sr, x = wavfile.read(path)
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")              # o WAV do AI Studio traz um chunk LIST
+        sr, x = wavfile.read(path)
     if x.dtype == np.int16:
         x = x / 32768.0
     elif x.dtype == np.int32:
@@ -231,16 +234,24 @@ def main():
         if kind != "abertura" and kind not in first:
             first[kind] = k
     n_pal = getattr(g, "_C", {}).get("RES_PALAVRAS", {})
+    res_med = {}
     for L in g.ORDEM:
         k = first[L] + 1
         va, vb = tempos[k]
         ritmo = (vb - va) / max(0.1, escala * esperado[k])
         n = n_pal.get(L, 1)
         res_t[L] = round(max(va + 0.3, vb - (0.30 * n + 0.10) * ritmo), 3)
+        # palavra isolada por uma pausa (ex.: "... O de N. Passou!"): mede direto no WAV
+        a, b = falas_wav[k]
+        rs = [r for r in runs if r[0] >= a - 0.01 and r[1] <= b + 0.01]
+        if n == 1 and len(rs) >= 2 and rs[-1][1] - rs[-1][0] <= 0.6 and rs[-1][0] - rs[-2][1] >= 0.25:
+            res_t[L] = round(va + (rs[-1][0] - a) + 0.03, 3)
+            res_med[L] = True
 
+    s3 = max(s3, res_t[g.ORDEM[-1]] + 0.9)                # o mesmo cálculo do motor
     dur = math.ceil(max(g.DUR_MIN + 0.5, s3 + g.END_MIN) * g.FPS) / g.FPS
     print(f"\nCena 3 em {s3:.2f} s  ->  vídeo de {dur:.2f} s")
-    print("Resultados: " + "  ".join(f"{L} {res_t[L]:.2f}s" for L in g.ORDEM))
+    print("Resultados: " + "  ".join(f"{L} {res_t[L]:.2f}s{' (medido)' if L in res_med else ''}" for L in g.ORDEM))
     if prob == "longo":
         sys.exit("ERRO: mesmo a 1,10x a fala passa de 70 s. Encurte o texto do roteiro e gere o WAV de novo.")
     if prob == "curto":

@@ -148,7 +148,8 @@ for _k, (_kind, _, _) in enumerate(FALAS):
 for _L in ORDEM:
     RESOLVE.append((_L, round(TEMPOS[_first[_L]][0] - 0.30, 3)))
     OPTIONS[_L]["res_t"] = _C.get("RES_T", {}).get(_L, round(TEMPOS[_first[_L] + 1][1] - RES_LEAD, 3))
-SCENE3_T = round(TEMPOS[-1][1] + 0.25, 3)
+# a Cena 3 espera o PASSOU respirar (pulso de bloom + acorde, ~0,9 s)
+SCENE3_T = round(max(TEMPOS[-1][1] + 0.25, OPTIONS[ORDEM[-1]]["res_t"] + 0.9), 3)
 SUBS = [(TEMPOS[i][0], TEMPOS[i + 1][0] if i + 1 < len(FALAS) else SCENE3_T, FALAS[i][1], TEMPOS[i][1])
         for i in range(len(FALAS))]
 
@@ -1876,10 +1877,22 @@ def escrever_extras(font_path):
 # =============================================================================
 # 10. MAIN
 # =============================================================================
+def workers_padrao():
+    """Cada processo (CRT + x264) chega a ~1 GB; com jogos e navegador abertos, 8 estoura."""
+    n = max(1, min(8, os.cpu_count() or 2))
+    try:
+        import psutil
+        n = max(1, min(n, int(psutil.virtual_memory().available / 1e9 / 1.0) - 1))
+    except Exception:
+        pass
+    return n
+
+
 def main():
     ap = argparse.ArgumentParser(description="Motor de vídeo do crt_code")
     ap.add_argument("conteudo", help="conteudos/<id>.py")
-    ap.add_argument("--workers", type=int, default=max(1, min(8, (os.cpu_count() or 2))))
+    ap.add_argument("--workers", type=int, default=workers_padrao(),
+                    help="processos em paralelo (padrão: 8, limitado a ~1 GB de RAM livre por processo)")
     ap.add_argument("--stills", type=str, default="", help="tempos (s) separados por vírgula para salvar PNGs")
     ap.add_argument("--testar", action="store_true", help="testa as 4 opções contra a referência")
     ap.add_argument("--extras", action="store_true", help="só roteiro, post.txt e capa")
