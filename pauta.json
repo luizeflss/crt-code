@@ -440,7 +440,7 @@
       "fonte": { "tipo": "leetcode", "numero": 509, "nome": "Fibonacci Number" },
       "dificuldade": "facil",
       "ideia": "fib(32) recursivo contra @lru_cache. Medir de verdade.",
-      "letra_correta": "B", "numero": 2, "status": "em_producao", "produzido_em": null, "postado_em": null
+      "letra_correta": "B", "numero": 2, "status": "produzido", "produzido_em": "2026-11-15", "postado_em": null
     },
     {
       "id": "turbo-contains-duplicate",

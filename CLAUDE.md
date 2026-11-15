@@ -198,13 +198,22 @@ Abertura e fim:
 
 **A construção terminou.** As próximas sessões são de produção: "faz o próximo quiz", "faz 3 vídeos, um de cada formato", etc. (skills `crt-nucleo` + a do formato + `crt-pauta`).
 
-## Vídeos já produzidos (nenhum postado ainda)
-| Vídeo | Formato | Correta | Duração | Narração |
-|---|---|---|---|---|
-| `quiz-two-sum` (QUIZ #01) | quiz | A | 67,5 s | sim |
-| `bug-running-sum` (BUG #01) | bug hunt | — | 65,5 s | sim |
-| `saida-grade-copiada` (SAÍDA #01) | saída misteriosa | B | 65,5 s | sim |
-| `turbo-in-lista-vs-set` (TURBO #01) | antes e depois | D | 65,5 s | sim |
+## Vídeos já produzidos
+| Vídeo | Formato | Correta | Duração | Narração | Status |
+|---|---|---|---|---|---|
+| `quiz-two-sum` (QUIZ #01) | quiz | A | 67,5 s | sim | postado |
+| `bug-running-sum` (BUG #01) | bug hunt | — | 65,5 s | sim | postado |
+| `saida-grade-copiada` (SAÍDA #01) | saída misteriosa | B | 65,5 s | sim | postado |
+| `turbo-in-lista-vs-set` (TURBO #01) | antes e depois | D | 65,5 s | sim | postado |
+| `quiz-valid-parentheses` (QUIZ #02) | quiz | C | 68,3 s (estimado) | aguardando WAV | produzido |
+| `bug-default-mutavel` (BUG #02) | bug hunt | — | 69,3 s (estimado) | aguardando WAV | produzido |
+| `saida-lambda-no-loop` (SAÍDA #02) | saída misteriosa | A | 68,1 s (estimado) | aguardando WAV | produzido |
+| `turbo-fib-cache` (TURBO #02) | antes e depois | B | 68,9 s (estimado) | aguardando WAV | produzido |
+
+Notas do lote 2 (2026-11-15):
+- QUIZ #02 usa 7 linhas por opção (o dicionário `par` não cabia junto da pilha em 6). A fonte fica um pouco menor; a folha ficou legível.
+- BUG #02 (argumento padrão mutável): o `--testar` mostra só 1 chamada. Os `CASOS_FIXOS` chamam `pedido("pão")` e `pedido("sal")` antes, então o `pedido("ovo")` da tela é a 3ª chamada com a lista padrão. Use o mesmo truque para bugs que dependem de chamadas anteriores.
+- TURBO #02: `fib(38)` levou 2,87 s com a máquina livre. **Rode o `--medir` sem render em segundo plano**: com 8 processos renderizando, os tempos saem inflados.
 
 Os vídeos finais estão em `saida/<id>/video_com_narracao.mp4`, fora do git; o conteúdo de `conteudos/` permite refazê-los. Quando o usuário avisar que postou, rode `pauta.py postado <id>`.
 
