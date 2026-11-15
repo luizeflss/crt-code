@@ -39,7 +39,8 @@ O motor é `engine/gerar_video_crt.py` e cada vídeo é um arquivo `conteudos/<i
    - Corrija até aparecer `TESTE OK`.
 4. **Extras e duração:** `PY engine\gerar_video_crt.py C --extras` gera o roteiro, o `post.txt` e a capa.
    - A 1ª linha mostra a duração estimada; ela precisa ficar entre 65,5 e 70 s.
-   - Mire em ~66–68 s, porque o TTS real varia.
+   - **Mire em 68 a 69 s.** Nos 3 primeiros WAVs, a Aoede leu 2%, 17% e 12% mais rápido que a estimativa.
+   - Com folga no texto, o encaixe não precisa esticar as pausas.
 5. **Conferência visual (1 folha por vídeo):** `PY engine\gerar_video_crt.py C --stills auto`.
    - Depois, abra **só** `saida/<id>/folha_conferencia.png`. Abra um still em tamanho cheio só se algo parecer errado.
    - Confira:

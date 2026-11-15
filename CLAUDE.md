@@ -121,7 +121,7 @@ Campos:
 **Os tempos são derivados das falas.** `SUBS`, `RESOLVE`, `res_t`, `SCENE3_T` e a duração não são escritos à mão.
 - Sem `TEMPOS`, o motor estima o tempo de cada fala a 0,345 s por palavra, mais as pausas.
 - A duração é `SCENE3_T + 7,5 s`, com mínimo de 65,5 s. O motor dá erro se sair de 65 a 70 s; nesse caso, ajuste o texto.
-- Mire em ~140 a 150 palavras.
+- **Mire em 68 a 69 s no `--extras`** (~150 palavras). A Aoede costuma ler 2% a 17% mais rápido que a estimativa; com folga no texto, o encaixe não precisa esticar as pausas.
 - As legendas do LOG têm no máximo 2 linhas de `colunas − 10` caracteres. O motor dá erro se passar.
 
 Abertura e fim:
@@ -191,6 +191,20 @@ Abertura e fim:
 - [ ] 4. Um formato por vez, cada um com motor, skill e 1 vídeo de teste:
   - [x] bug hunt (`bug-running-sum`, BUG #01);
   - [x] saída misteriosa (`saida-grade-copiada`, SAÍDA #01);
-  - [ ] antes e depois.
+  - [ ] antes e depois. **É o próximo passo.**
+    - Siga o mesmo método: classe própria no motor, `--testar`, skill `crt-antes-depois`, 1 vídeo de teste e a regressão dos outros 3 formatos.
+    - O cronômetro mostra tempos **medidos de verdade nesta máquina** (ex.: `timeit`), nunca inventados.
+    - O 1º da pauta é `turbo-in-lista-vs-set`.
 
 Mostre o resultado de cada passo ao usuário antes de seguir para o próximo.
+
+## Vídeos já produzidos (todos com narração; nenhum postado ainda)
+| Vídeo | Formato | Correta | Duração |
+|---|---|---|---|
+| `quiz-two-sum` (QUIZ #01) | quiz | A | 67,5 s |
+| `bug-running-sum` (BUG #01) | bug hunt | — | 65,5 s |
+| `saida-grade-copiada` (SAÍDA #01) | saída misteriosa | B | 65,5 s |
+
+Os vídeos finais estão em `saida/<id>/video_com_narracao.mp4`, fora do git; o conteúdo de `conteudos/` permite refazê-los. Quando o usuário avisar que postou, rode `pauta.py postado <id>`.
+
+**Sessões:** no máximo 3 vídeos por sessão (pedido do usuário). Ao fim de uma sessão, registre aqui o estado.

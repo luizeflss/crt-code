@@ -73,3 +73,32 @@ RESOLUCAO = {
     "licao": [("PRA 3 LISTAS DE VERDADE: LIST COMPREHENSION.",
                "Pra ter três listas independentes de verdade, usa list comprehension: uma lista nova pra cada linha da grade.")],
 }
+
+# >>> NARRAÇÃO (gerado por engine/encaixar_narracao.py; não editar à mão)
+# WAV: entrada/saida-grade-copiada.wav
+TEMPOS = [
+    (0.300, 3.760),
+    (4.310, 8.910),
+    (9.710, 11.870),
+    (12.590, 16.660),
+    (17.410, 25.250),
+    (25.850, 31.660),
+    (32.260, 36.140),
+    (36.740, 42.350),
+    (42.950, 48.050),
+    (48.650, 55.280),
+]
+NARRACAO = [
+    (0.260, 3.720, 0.300),
+    (4.270, 8.870, 4.310),
+    (9.670, 11.830, 9.710),
+    (12.550, 16.620, 12.590),
+    (17.930, 25.770, 17.410),
+    (26.320, 32.130, 25.850),
+    (32.580, 36.460, 32.260),
+    (37.190, 42.800, 36.740),
+    (43.450, 48.550, 42.950),
+    (48.860, 55.490, 48.650),
+]
+RES_T = {"revela": 47.650}
+# <<< NARRAÇÃO
