@@ -1,0 +1,13 @@
+# ambiente
+.venv/
+__pycache__/
+*.pyc
+
+# entradas e saídas de produção
+entrada/
+saida/
+*.mp4
+*.wav
+
+# conferências
+still_*.png
