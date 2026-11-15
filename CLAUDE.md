@@ -204,7 +204,7 @@ Abertura e fim:
 | `quiz-two-sum` (QUIZ #01) | quiz | A | 67,5 s | sim |
 | `bug-running-sum` (BUG #01) | bug hunt | — | 65,5 s | sim |
 | `saida-grade-copiada` (SAÍDA #01) | saída misteriosa | B | 65,5 s | sim |
-| `turbo-in-lista-vs-set` (TURBO #01) | antes e depois | D | 69,0 s (estimado) | **falta**: o WAV vai em `entrada/turbo-in-lista-vs-set.wav` |
+| `turbo-in-lista-vs-set` (TURBO #01) | antes e depois | D | 65,5 s | sim |
 
 Os vídeos finais estão em `saida/<id>/video_com_narracao.mp4`, fora do git; o conteúdo de `conteudos/` permite refazê-los. Quando o usuário avisar que postou, rode `pauta.py postado <id>`.
 
