@@ -5,10 +5,10 @@
     "series": {
       "quiz": { "rotulo": "QUIZ", "proximo_numero": 3 },
       "bug_hunt": { "rotulo": "BUG", "proximo_numero": 3 },
-      "saida_misteriosa": { "rotulo": "SAÍDA", "proximo_numero": 2 },
+      "saida_misteriosa": { "rotulo": "SAÍDA", "proximo_numero": 3 },
       "antes_depois": { "rotulo": "TURBO", "proximo_numero": 2 }
     },
-    "letras_corretas_usadas": ["B", "C", "A", "D", "C", "A", "B", "D", "C"],
+    "letras_corretas_usadas": ["B", "C", "A", "D", "C", "A", "B", "D", "C", "A"],
     "ja_produzidos_formato_antigo": [
       { "fonte": "LeetCode 242 - Valid Anagram", "formato": "quiz", "letra_correta": "C", "duracao_s": 60 }
     ],
@@ -185,7 +185,7 @@
       "fonte": { "tipo": "python", "nome": "argumento padrão mutável" },
       "dificuldade": "facil",
       "ideia": "def adiciona(item, lista=[]). 2ª chamada devolve [1, 2]. Correção: lista=None.",
-      "letra_correta": null, "numero": 2, "status": "em_producao", "produzido_em": null, "postado_em": null
+      "letra_correta": null, "numero": 2, "status": "produzido", "produzido_em": "2026-11-15", "postado_em": null
     },
     {
       "id": "bug-reverse-string",
@@ -307,7 +307,7 @@
       "fonte": { "tipo": "python", "nome": "closure tardia" },
       "dificuldade": "medio",
       "ideia": "fs = [lambda: i for i in range(3)]; print([f() for f in fs]) -> [2, 2, 2].",
-      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+      "letra_correta": "A", "numero": 2, "status": "em_producao", "produzido_em": null, "postado_em": null
     },
     {
       "id": "saida-mais-igual-lista",
