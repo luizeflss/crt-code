@@ -64,7 +64,10 @@ Só siga com `TESTE OK`.
 - **Fix:**
   - fala 1: a correção, dita enquanto a linha é redigitada. Precisa durar **≥ 3 s**: o motor apaga e redigita nesse tempo e passa para digitação de máquina se faltar tempo;
   - fala 2: termina em "Passou!".
-- **Duração:** mire em 66 a 68 s no `--extras`. Se a Cena 3 começar antes de ~57 s, alongue o texto: um TTS um pouco mais rápido passaria do mínimo.
+- **Duração:** mire em **68 a 69 s** no `--extras`, com ~150 a 155 palavras.
+  - A Aoede leu o BUG #01 **17% mais rápido** que a estimativa: um WAV de 50 s para 146 palavras. No quiz, a diferença foi de só 2%.
+  - Com 66,3 s estimados, o encaixe precisou esticar todas as pausas ao máximo para chegar a 65,5 s.
+  - Com folga no texto, o encaixe não precisa esticar nada.
 
 ## 5. Legendas e layout
 - A grade do bug hunt tem ~40 colunas, então o LOG aceita **~30 caracteres por linha** (2 linhas).

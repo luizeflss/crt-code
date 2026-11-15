@@ -146,7 +146,8 @@ def montar(g, falas_wav, gap_mult=1.0, cont_min=4.0, bloco=0.60):
             else:
                 t = pb + bloco
         tempos.append((round(t, 3), round(t + (b - a), 3)))
-    s3 = tempos[-1][1] + 0.25
+    # como no motor: a Cena 3 espera 0,9 s depois do resultado final (~RES_LEAD antes do fim)
+    s3 = tempos[-1][1] + max(0.25, 0.9 - g.RES_LEAD)
     return tempos, s3
 
 
