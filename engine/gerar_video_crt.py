@@ -84,9 +84,8 @@ with open(CONTEUDO, encoding="utf-8") as _f:
 META = _C["META"]
 ID = META["id"]
 PROFILE = "crt_code"
-OPTIONS = _C["OPTIONS"]
+FORMATO = META.get("formato", "quiz")
 LETTERS = ["A", "B", "C", "D"]
-ORDEM = _C["ORDEM"]
 SERIE_TAG = f"{META['serie']} #{META['numero']:02d}"
 
 # Cabeçalho: série numerada (nunca "LeetCode" na tela), exemplo e título
@@ -96,20 +95,37 @@ HEADER = [
     (_C["EXEMPLO"], NORM),
     (META["titulo"], BRIGHT),
 ]
-
-# Falas na ordem do vídeo: a abertura (1ª = gancho; a última fala em PAUSA) e
-# 2 por opção (1ª = o bug, durante o zoom; 2ª = o teste, termina no resultado).
-FALAS = [("abertura", lg, fl) for lg, fl in _C["ABERTURA"]]
-for _L in ORDEM:
-    FALAS += [(_L, lg, fl) for lg, fl in _C["RESOLUCAO"][_L]]
-
-assert sorted(ORDEM) == LETTERS, "ORDEM precisa ter A, B, C e D"
-assert [L for L in LETTERS if OPTIONS[L]["ok"]] == [ORDEM[-1]], "a correta (única) resolve por último"
-assert all(len(_C["RESOLUCAO"][L]) == 2 for L in LETTERS), "cada opção tem exatamente 2 falas"
 assert any("PAUSA" in lg for lg, _ in _C["ABERTURA"]), "a abertura precisa de uma legenda com PAUSA"
+FALAS = [("abertura", lg, fl) for lg, fl in _C["ABERTURA"]]
+
+if FORMATO == "quiz":
+    # 2 falas por opção (1ª = o bug, durante o zoom; 2ª = o teste, termina no resultado)
+    OPTIONS = _C["OPTIONS"]
+    ORDEM = _C["ORDEM"]
+    ETAPAS = list(ORDEM)
+    assert sorted(ORDEM) == LETTERS, "ORDEM precisa ter A, B, C e D"
+    assert [L for L in LETTERS if OPTIONS[L]["ok"]] == [ORDEM[-1]], "a correta (única) resolve por último"
+    assert all(len(_C["RESOLUCAO"][L]) == 2 for L in LETTERS), "cada opção tem exatamente 2 falas"
+elif FORMATO == "bug_hunt":
+    # 1 código; etapas: teste (FALHOU) -> suspeitos -> o bug -> o conserto (PASSOU)
+    OPTIONS, ORDEM = {}, []
+    DEF = _C["DEF"]
+    CODIGO = _C["CODIGO"]
+    BUG = _C["BUG"]
+    SUSPEITAS = _C["SUSPEITAS"]
+    TESTE, TESTES_OK = _C["TESTE"], _C["TESTES_OK"]
+    ETAPAS = ["teste"] + [f"s{i + 1}" for i in range(len(SUSPEITAS))] + ["bug", "fix"]
+    _n = {"teste": 1, "bug": 2, "fix": 2}
+    for _k in ETAPAS:
+        assert len(_C["RESOLUCAO"][_k]) == _n.get(_k, 1), f"RESOLUCAO[{_k!r}] precisa de {_n.get(_k, 1)} fala(s)"
+    assert 1 <= len(SUSPEITAS) <= 3, "de 1 a 3 suspeitos"
+else:
+    sys.exit(f"formato ainda não suportado pelo motor: {FORMATO}")
+for _k in ETAPAS:
+    FALAS += [(_k, lg, fl) for lg, fl in _C["RESOLUCAO"][_k]]
 
 SEG_POR_PALAVRA = 0.345     # ritmo medido da Aoede no AI Studio (~2,9 palavras/s)
-RES_LEAD = 0.40             # o resultado cai ~0,4 s antes do fim da 2ª fala (a última palavra)
+RES_LEAD = 0.40             # o resultado cai ~0,4 s antes do fim da fala (a última palavra)
 
 
 def dur_fala(fala):
@@ -131,7 +147,7 @@ def estimar_tempos():
             elif pk == "abertura":
                 t = max(pb + 0.45, pa + 4.0) + 0.30       # contagem regressiva
             else:
-                t = pb + 0.60                             # respiro depois do resultado
+                t = pb + 0.60                             # respiro entre blocos
         out.append((round(t, 2), round(t + dur_fala(fl), 2)))
     return out
 
@@ -140,16 +156,25 @@ ESTIMADO = "TEMPOS" not in _C
 TEMPOS = estimar_tempos() if ESTIMADO else [tuple(x) for x in _C["TEMPOS"]]
 assert len(TEMPOS) == len(FALAS), f"TEMPOS tem {len(TEMPOS)} itens; FALAS tem {len(FALAS)}"
 
-# Derivados: blocos da resolução, instante do resultado, início da Cena 3 e legendas
-RESOLVE, _first = [], {}
+# Derivados: início de cada bloco, instantes dos resultados, Cena 3 e legendas
+_first = {}
 for _k, (_kind, _, _) in enumerate(FALAS):
     if _kind != "abertura" and _kind not in _first:
         _first[_kind] = _k
+BLOCOS_T = [(_k, round(TEMPOS[_first[_k]][0] - 0.30, 3)) for _k in ETAPAS]
+# fala cuja última palavra é o resultado (FALHOU/PASSOU)
+if FORMATO == "quiz":
+    RES_FALAS = {L: _first[L] + 1 for L in ORDEM}
+    FINAL_RES = ORDEM[-1]
+else:
+    RES_FALAS = {"teste": _first["teste"], "fix": _first["fix"] + 1}
+    FINAL_RES = "fix"
+RES = {k: _C.get("RES_T", {}).get(k, round(TEMPOS[i][1] - RES_LEAD, 3)) for k, i in RES_FALAS.items()}
+RESOLVE = BLOCOS_T if FORMATO == "quiz" else []
 for _L in ORDEM:
-    RESOLVE.append((_L, round(TEMPOS[_first[_L]][0] - 0.30, 3)))
-    OPTIONS[_L]["res_t"] = _C.get("RES_T", {}).get(_L, round(TEMPOS[_first[_L] + 1][1] - RES_LEAD, 3))
+    OPTIONS[_L]["res_t"] = RES[_L]
 # a Cena 3 espera o PASSOU respirar (pulso de bloom + acorde, ~0,9 s)
-SCENE3_T = round(max(TEMPOS[-1][1] + 0.25, OPTIONS[ORDEM[-1]]["res_t"] + 0.9), 3)
+SCENE3_T = round(max(TEMPOS[-1][1] + 0.25, RES[FINAL_RES] + 0.9), 3)
 SUBS = [(TEMPOS[i][0], TEMPOS[i + 1][0] if i + 1 < len(FALAS) else SCENE3_T, FALAS[i][1], TEMPOS[i][1])
         for i in range(len(FALAS))]
 
@@ -296,12 +321,26 @@ def make_icon(cw, ch, width=624.0):
 
 
 LOG_TXT0 = 10                                        # "[ LOG ] > " ocupa 10 colunas
+GUT = 3                                              # bug hunt: número da linha na margem (" 1 ")
 GAPS = dict(hdr=1.5, opt=1.0, prompt=1.2, log=1.2)   # pesos das folgas verticais
 
 
 def compute_layout():
     """Escolhe o maior tamanho de célula que cabe na safe zone (largura e altura)."""
     W_av, H_av = SAFE_X1 - SAFE_X0, SAFE_Y1 - SAFE_Y0
+    if FORMATO == "bug_hunt":
+        consoles = [TESTE, BUG, TESTES_OK]
+        need_cols = max(
+            max(len(l) for l in CODIGO + [BUG["correcao"]]) + GUT,
+            max(len(t) for t, _ in HEADER if set(t) != {"="}),
+            len(DEF) + 6 + len("[ PASSOU ]"),
+            max(max(len(c.get("cmd", "")), len(c.get("res", ""))) + 2 for c in consoles),
+            max([len(l) + 2 for c in consoles for fr in c.get("trace", []) for l in fr] or [0]),
+            40)
+        rows = len(HEADER) + 1 + len(CODIGO) + PROMPT_ROWS + 3
+        W_ef = W_av - 16                      # o glifo do VT323 passa um pouco da célula
+        cw = min(W_ef / need_cols, H_av / (2 * (rows + 1.7)), 22.0)
+        return dict(cw=cw, ch=2 * cw, cols=int(W_ef / cw + 1e-6))
     need_cols = max(
         max(len(l) for o in OPTIONS.values() for l in o["code"]) + 2,
         max(len(t) for t, _ in HEADER if set(t) != {"="}),
@@ -329,6 +368,47 @@ def build_timeline(cols_code):
         hdr.append((sp, lvl))
         t = sp.end + 0.05
     tl["header"] = hdr
+    (corpo_bug if FORMATO == "bug_hunt" else corpo_quiz)(tl, cols_code, rng)
+    # contagem regressiva do "pausa e escolhe" (legenda da Cena 1 que fala em PAUSA)
+    t_res0 = BLOCOS_T[0][1]
+    pa = [sb[0] for sb in SUBS if "PAUSA" in sb[2] and sb[0] < t_res0]
+    tl["count"] = (pa[0] if pa else t_res0 - 3.5, t_res0)
+    # --- LOG: palavra por palavra
+    logs = []
+    for (a, b, text, fala_fim) in SUBS:
+        words = text.split(" ")
+        total = sum(len(w) + 1 for w in words)
+        speech = max(0.3, fala_fim - a - 0.15)
+        cum, wt = 0, []
+        for w in words:
+            wt.append(a + speech * cum / total)
+            cum += len(w) + 1
+        lines = wrap_log(text)
+        # tempos por caractere (cada palavra digitada rapidamente a partir do seu tempo)
+        char_times = []
+        wi = 0
+        for li, line in enumerate(lines):
+            ct = []
+            for w_idx, w in enumerate(line.split(" ")):
+                tw = wt[wi]
+                wi += 1
+                if w_idx > 0:
+                    ct.append(tw)                         # o espaço
+                ct += [tw + 0.012 * j for j in range(len(w))]
+            char_times.append(Typed(line, ct))
+        logs.append(dict(a=a, b=b, lines=char_times))
+    tl["logs"] = logs
+    # --- end card
+    cells = make_icon(ICON_CW, 2 * ICON_CW)[0]
+    t0, t1 = SCENE3_T + 0.4, SCENE3_T + 4.1
+    tl["icon"] = [(r, c, ch, t0 + (t1 - t0) * i / len(cells)) for i, (r, c, ch) in enumerate(cells)]
+    tl["name"] = human(PROFILE, SCENE3_T + NAME_DELAY, rng, 0.09)
+    tl["cta"] = human(CTA_FIM, tl["name"].end + CTA_DELAY, rng, 0.06)
+    return tl
+
+
+def corpo_quiz(tl, cols_code, rng):
+    hdr = tl["header"]
     # --- opções (título digitado + pontos + código)
     t = hdr[-1][0].end + 0.18
     opts = {}
@@ -380,42 +460,92 @@ def build_timeline(cols_code):
         blocks.append(dict(L=L, T=T, end=end, cmd=cmd, run0=run0, res_t=o["res_t"], ok=o["ok"],
                            zin=zin, zout=zout, focus=foc, trace=trace, tr_t=tr_t))
     tl["blocks"] = blocks
-    # contagem regressiva do "pausa e escolhe" (legenda da Cena 1 que fala em PAUSA)
-    t_res0 = RESOLVE[0][1]
-    pa = [sb[0] for sb in SUBS if "PAUSA" in sb[2] and sb[0] < t_res0]
-    tl["count"] = (pa[0] if pa else t_res0 - 3.5, t_res0)
-    # --- LOG: palavra por palavra
-    logs = []
-    for (a, b, text, fala_fim) in SUBS:
-        words = text.split(" ")
-        total = sum(len(w) + 1 for w in words)
-        speech = max(0.3, fala_fim - a - 0.15)
-        cum, wt = 0, []
-        for w in words:
-            wt.append(a + speech * cum / total)
-            cum += len(w) + 1
-        lines = wrap_log(text)
-        # tempos por caractere (cada palavra digitada rapidamente a partir do seu tempo)
-        char_times = []
-        wi = 0
-        for li, line in enumerate(lines):
-            ct = []
-            for w_idx, w in enumerate(line.split(" ")):
-                tw = wt[wi]
-                wi += 1
-                if w_idx > 0:
-                    ct.append(tw)                         # o espaço
-                ct += [tw + 0.012 * j for j in range(len(w))]
-            char_times.append(Typed(line, ct))
-        logs.append(dict(a=a, b=b, lines=char_times))
-    tl["logs"] = logs
-    # --- end card
-    cells = make_icon(ICON_CW, 2 * ICON_CW)[0]
-    t0, t1 = SCENE3_T + 0.4, SCENE3_T + 4.1
-    tl["icon"] = [(r, c, ch, t0 + (t1 - t0) * i / len(cells)) for i, (r, c, ch) in enumerate(cells)]
-    tl["name"] = human(PROFILE, SCENE3_T + NAME_DELAY, rng, 0.09)
-    tl["cta"] = human(CTA_FIM, tl["name"].end + CTA_DELAY, rng, 0.06)
-    return tl
+
+
+def _cmd_tempo(texto, c0, latest, rng):
+    """Comando digitado à mão; se não couber até `latest`, vira digitação de máquina."""
+    cmd = human(texto, c0, rng, 0.05)
+    if cmd.end > latest:
+        cmd = machine(texto, c0, max(0.018, (latest - c0) / max(1, len(texto))))
+    return cmd
+
+
+def corpo_bug(tl, cols_code, rng):
+    """Bug hunt: 1 código com linhas numeradas. Etapas:
+    teste (roda e FALHA) -> s1..sN (suspeitos inocentados) -> bug (zoom + trace)
+    -> fix (a linha é apagada e redigitada; os testes rodam; PASSOU)."""
+    hdr = tl["header"]
+    t = hdr[-1][0].end + 0.18
+    st = status_line("[ ? ]", cols_code)
+    times = [t + i * 0.022 for i in range(len(DEF))]
+    times += [times[-1] + 0.003 * (i + 1) for i in range(len(st) - len(DEF))]
+    tsp = Typed(st, times)
+    t = tsp.end + 0.05
+    code = []
+    for line in CODIGO:
+        sp = machine(line, t, 0.009)
+        code.append(sp)
+        t = sp.end + 0.04
+    tl["code"] = dict(title=tsp, code=code)
+    tl["prompt_t"] = t + 0.1
+    E = CAM_EASE
+    blocks = []
+    for idx, (k, T) in enumerate(BLOCOS_T):
+        end = BLOCOS_T[idx + 1][1] if idx + 1 < len(BLOCOS_T) else SCENE3_T
+        i0 = _first[k]
+        b = dict(L=k, T=T, end=end, focus=[], trace=[], tr_t=[], cmd=None, res_t=None, ok=None,
+                 efeito=None, sweep=True, zin=T + 0.35, zout=T + 0.35,
+                 zmin=CAM_ZMIN_BUG)    # a linha inteira (com a margem) cabe no quadro
+        if k == "teste":
+            trace = TESTE.get("trace", [])
+            res_t = RES["teste"]
+            latest = res_t - (0.35 + 0.32 * max(1, len(trace)))
+            cmd = _cmd_tempo(TESTE["cmd"], T + 0.5, latest, rng)
+            b.update(cmd=cmd, res=TESTE["res"], res_t=res_t, efeito="falhou", ok=False, trace=trace)
+        elif k.startswith("s"):
+            li, tok = SUSPEITAS[int(k[1:]) - 1]
+            zout = min(TEMPOS[i0][1] + 0.05, end - E - 0.05)
+            b.update(focus=[(li - 1, tok)], zout=zout, clear_t=zout, sweep=False)
+        elif k == "bug":
+            zout = TEMPOS[i0 + 1][0]
+            cmd = machine(BUG["cmd"], zout + 0.3, 0.022)
+            b.update(focus=[(BUG["linha"] - 1, BUG["trecho"])], zout=zout, cmd=cmd,
+                     trace=BUG.get("trace", []), trace_fim=TEMPOS[i0 + 1][1] - 0.15)
+        elif k == "fix":
+            zout = TEMPOS[i0 + 1][0]
+            li = BUG["linha"] - 1
+            old, new = CODIGO[li], BUG["correcao"]
+            p = 0
+            while p < min(len(old), len(new)) and old[p] == new[p]:
+                p += 1
+            e0 = b["zin"] + E + 0.15
+            erase = [e0 + j * 0.035 for j in range(len(old) - p)]
+            ty0 = (erase[-1] if erase else e0) + 0.18
+            typed = human(new[p:], ty0, rng, 0.065)
+            if typed.end > zout - 0.25:
+                typed = machine(new[p:], ty0, max(0.02, (zout - 0.25 - ty0) / max(1, len(new) - p)))
+            trace = TESTES_OK.get("trace", [])
+            res_t = RES["fix"]
+            latest = res_t - (0.35 + 0.32 * max(1, len(trace)))
+            cmd = _cmd_tempo(TESTES_OK["cmd"], zout + 0.3, latest, rng)
+            b.update(focus=[(li, new.strip())], zout=zout, cmd=cmd, res=TESTES_OK["res"], res_t=res_t,
+                     efeito="passou", ok=True, trace=trace,
+                     edit=dict(p=p, old=old, new=new, erase=erase, typed=typed))
+        # trace: quadros entre o Enter e o resultado (ou o fim da fala, no bug)
+        if b["cmd"] is not None:
+            b["run0"] = b["cmd"].end + 0.12
+            t_fim = b["res_t"] - 0.2 if b["res_t"] is not None else b["trace_fim"]
+            span = max(0.2, t_fim - b["run0"] - 0.08)
+            n = max(1, len(b["trace"]))
+            b["tr_t"] = [b["run0"] + 0.08 + span * j / n for j in range(len(b["trace"]))]
+        blocks.append(b)
+    tl["blocks"] = blocks
+
+
+def status_line(status, cols):
+    """Bug hunt: a assinatura da função faz o papel do título, com o status no fim."""
+    dots = cols - len(DEF) - 2 - len(status)
+    return DEF + " " + "." * dots + " " + status
 
 
 def title_line(L, status, cols):
@@ -427,6 +557,7 @@ def title_line(L, status, cols):
 # ---- Dinâmica da Cena 2 ----
 CAM_EASE = 0.45          # duração de cada movimento de câmera (push-in, pan, pull-out)
 CAM_ZMIN, CAM_ZMAX = 1.45, 2.10   # faixa de zoom do push-in (tamanho da grade)
+CAM_ZMIN_BUG = 1.20      # bug hunt: aceita zoom menor para mostrar a linha inteira com a margem
 PROMPT_ROWS = 4          # console: comando, 2 linhas de trace, resultado
 GLITCH_DUR = 0.30        # caracteres corrompidos na opção que acabou de falhar
 JOLT_DUR, JOLT_PX = 0.35, 6.0      # tremida horizontal do CRT no FALHOU
@@ -494,8 +625,18 @@ class Scene:
         self.g_code = Grid(font_path, cw, SAFE_X0, 0)
         log_y = SAFE_Y1 - 3 * ch - 6                    # folga para descendentes (Ç, vírgula)
         self.g_log = Grid(font_path, cw, SAFE_X0, log_y)
+        self.layout(SAFE_Y0 + pad + len(HEADER) * ch, log_y, ch)
+        self.capture = None
+        self.capture_rects = []
+        self.font_path = font_path
+        self.tl = build_timeline(self.cols)
+        self.cam = None
+        self.zfonts = {}
+        self.build_camera()
+        self.build_morph()
+
+    def layout(self, top, log_y, ch):
         opt_rows = [1 + len(OPTIONS[L]["code"]) for L in LETTERS]
-        top = SAFE_Y0 + pad + len(HEADER) * ch
         used = (sum(opt_rows) + PROMPT_ROWS) * ch
         wsum = GAPS["hdr"] + GAPS["opt"] * (len(LETTERS) - 1) + GAPS["prompt"] + GAPS["log"]
         unit = max(0.0, (log_y - top) - used) / wsum
@@ -505,14 +646,13 @@ class Scene:
             self.opt_y[L] = y
             y += opt_rows[k] * ch + (GAPS["opt"] * unit if k < len(LETTERS) - 1 else 0)
         self.prompt_y = y + GAPS["prompt"] * unit
-        self.capture = None
-        self.capture_rects = []
-        self.font_path = font_path
-        self.tl = build_timeline(self.cols)
-        self.cam = None
-        self.zfonts = {}
-        self.build_camera()
-        self.build_morph()
+
+    def alvo(self, b, li, tok):
+        """Alvo da câmera: (centro y da linha, coluna onde o trecho começa)."""
+        line = OPTIONS[b["L"]]["code"][li]
+        pos = line.find(tok)
+        assert pos >= 0, f"trecho de focus não encontrado: {tok!r} em {line!r}"
+        return self.opt_y[b["L"]] + (li + 1) * LAYOUT["ch"] + LAYOUT["ch"] / 2, 2 + pos, pos
 
     # ---------- Cena 3: transformação do último frame no ícone
     def build_morph(self):
@@ -523,13 +663,14 @@ class Scene:
         real = sorted([g for g in glyphs if not g["filler"]], key=lambda g: (round(g["y"]), g["x"]))
         self.morph_filler = [g for g in glyphs if g["filler"]]
         # 2) escolhe o tamanho de célula do ícone para usar ~todas as letras
-        best = None
+        cands = []
         for k in range(0, 25):
             cw = 16.0 - 0.25 * k                    # 16 .. 10
-            cells, ncol, nrow = make_icon(cw, 2 * cw)
-            if best is None or (len(cells) <= len(real) and len(cells) > len(best[1])) \
-                    or len(best[1]) > len(real):
-                best = (cw, cells, ncol, nrow)
+            cands.append((cw,) + make_icon(cw, 2 * cw))
+        # o maior número de células que não passa do número de letras; se nem a menor
+        # grade cabe (tela com poucas letras), usa a menor e duplica algumas letras
+        cabem = [c for c in cands if len(c[1]) <= len(real)]
+        best = max(cabem, key=lambda c: len(c[1])) if cabem else min(cands, key=lambda c: len(c[1]))
         icw, cells, ncol, nrow = best
         icon_h = nrow * 2 * icw
         name_cw, cta_cw = 30.0, 19.0
@@ -603,28 +744,30 @@ class Scene:
         for b in self.tl["blocks"]:
             L, foc = b["L"], b["focus"]
             keys, segs = [], []
-            fx["sweeps"].append(b["T"])
-            if b["ok"]:
+            if b.get("sweep", True):
+                fx["sweeps"].append(b["T"])
+            efeito = b.get("efeito") or ("passou" if b["ok"] else "falhou")
+            if b.get("res_t") is None:
+                efeito = None
+            if efeito == "passou":
                 fx["sweeps"].append(b["res_t"])
                 fx["surges"].append(b["res_t"])
-            else:
+            elif efeito == "falhou":
                 fx["jolts"].append(b["res_t"])
             if foc:
                 n = len(foc)
                 h = (b["zout"] - b["zin"] - E * n) / n
                 t = b["zin"]
                 keys.append((t,) + I)
+                zmin = b.get("zmin", CAM_ZMIN)
                 for (li, tok) in foc:
-                    line = OPTIONS[L]["code"][li]
-                    pos = line.find(tok)
-                    assert pos >= 0, f"trecho de focus não encontrado: {tok!r} em {line!r}"
-                    y = self.opt_y[L] + (li + 1) * ch + ch / 2
-                    z = min(CAM_ZMAX, max(CAM_ZMIN, (self.VX1 - self.VX0) / ((len(tok) + 14) * cw)))
-                    x_end = SAFE_X0 + (2 + pos + len(tok) + 2) * cw
+                    y, col0, pos = self.alvo(b, li, tok)
+                    z = min(CAM_ZMAX, max(zmin, (self.VX1 - self.VX0) / ((len(tok) + 14) * cw)))
+                    x_end = SAFE_X0 + (col0 + len(tok) + 2) * cw
                     # se der para ler a linha desde o início sem cair abaixo do zoom
                     # mínimo, abre um pouco o enquadramento em vez de cortar o começo
                     z_fit = (self.VX1 - self.VX0) / (x_end - SAFE_X0)
-                    if z_fit >= CAM_ZMIN:
+                    if z_fit >= zmin:
                         z = min(z, z_fit)
                     win = (self.VX1 - self.VX0) / z                 # largura visível do mundo
                     if x_end - SAFE_X0 <= win:
@@ -757,15 +900,13 @@ class Scene:
             cam = self.cam_at(t) if self.capture is None else None
             if cam is None:
                 self.draw_header(d, t)
-                self.draw_options(d, t)
-                self.draw_prompt(d, t)
+                self.draw_world(d, t)
             else:                       # mundo desenhado com zoom e recortado no viewport
                 wimg = Image.new("L", (W, H), 0)
                 wd = ImageDraw.Draw(wimg)
                 self.cam = cam
                 self.draw_header(wd, t)
-                self.draw_options(wd, t)
-                self.draw_prompt(wd, t)
+                self.draw_world(wd, t)
                 self.cam = None
                 box = (int(self.VX0), int(self.VY0), int(self.VX1), int(self.VY1))
                 img.paste(wimg.crop(box), box[:2])
@@ -773,6 +914,41 @@ class Scene:
         else:
             self.draw_end(d, t)
         return img
+
+    def audio_digitacao(self, m, fo, ticks):
+        tl = self.tl
+        for L in LETTERS:
+            sp = tl["opts"][L]
+            for t in sp["title"].times[:8]:
+                m.add(t, fo.key(), 0.12)
+            ticks(sp["title"].times[8:], 0.03, 0.04)
+            for c in sp["code"]:
+                ticks(c.times, 0.024, 0.05, c.text)
+
+    def audio_blocos(self, m, fo):
+        tl = self.tl
+        # --- blocos de resolução
+        for b in tl["blocks"]:
+            relay_degauss(m, b["T"], degauss=False)
+            cmd = b["cmd"]
+            for i, t in enumerate(cmd.times):
+                m.add(t, fo.key(), 0.13 if cmd.text[i] != " " else 0.08)
+            m.add(cmd.end + 0.08, fo.key(True), 0.17)                    # Enter
+            if b["ok"]:
+                span = b["res_t"] - 0.15 - b["run0"]
+                for k in range(1, 11):
+                    m.add(b["run0"] + span * k / 10, fo.tick(), 0.08)
+                compute_blips(m, b["run0"], b["res_t"] - 0.1, 31)
+                pass_chord(m, b["res_t"], SCENE3_T - b["res_t"])
+            else:
+                compute_blips(m, b["run0"], b["res_t"] - 0.05, int(b["T"]))
+                error_beep(m, b["res_t"])
+            for k in range(5):
+                m.add(b["res_t"] + 0.02 + k * 0.018, fo.tick(), 0.05)
+
+    def draw_world(self, d, t):
+        self.draw_options(d, t)
+        self.draw_prompt(d, t)
 
     def power_on(self, d, t):
         cx, cy = W / 2, (SAFE_Y0 + SAFE_Y1) / 2
@@ -969,6 +1145,244 @@ class Scene:
             if cta.times[0] <= t < cta.end + 0.05 or blink(t - cta.end):
                 self.cursor(d, gc, gc.x(len(s) + (1 if len(s) == len(cta.text) else 0)), gc.y(0), NORM)
 
+class SceneBug(Scene):
+    """Bug hunt: 1 código com as linhas numeradas na margem. O espectador comenta a linha."""
+
+    def layout(self, top, log_y, ch):
+        n = len(CODIGO)
+        used = (1 + n + PROMPT_ROWS) * ch
+        wsum = GAPS["hdr"] + GAPS["prompt"] + GAPS["log"]
+        unit = max(0.0, (log_y - top) - used) / wsum
+        self.status_y = top + GAPS["hdr"] * unit
+        self.code_y = self.status_y + ch
+        self.prompt_y = self.code_y + n * ch + GAPS["prompt"] * unit
+
+    def alvo(self, b, li, tok):
+        line = BUG["correcao"] if b["L"] == "fix" else CODIGO[li]
+        pos = line.find(tok)
+        assert pos >= 0, f"trecho não encontrado: {tok!r} em {line!r}"
+        return self.code_y + li * LAYOUT["ch"] + LAYOUT["ch"] / 2, GUT + pos, pos
+
+    def bloco(self, k):
+        return next(b for b in self.tl["blocks"] if b["L"] == k)
+
+    # ---------- estado
+    def linha_atual(self, i, t):
+        """Texto da linha i no instante t (digitação inicial e, na linha do bug, a edição)."""
+        sp = self.tl["code"]["code"][i]
+        s = sp.text[:sp.n(t)]
+        if i == BUG["linha"] - 1:
+            ed = self.bloco("fix")["edit"]
+            ty = ed["typed"]
+            t_ini = ed["erase"][0] if ed["erase"] else (ty.times[0] if ty.times else math.inf)
+            if t >= t_ini:
+                if ty.times and t >= ty.times[0]:
+                    s = ed["new"][:ed["p"] + ty.n(t)]
+                else:
+                    s = ed["old"][:len(ed["old"]) - bisect_right(ed["erase"], t)]
+        return s
+
+    def editando(self, t):
+        ed = self.bloco("fix")["edit"]
+        ty = ed["typed"]
+        t0 = ed["erase"][0] if ed["erase"] else (ty.times[0] if ty.times else math.inf)
+        t1 = (ty.end if ty.times else t0) + 0.08
+        return t0 - 0.1 <= t < t1, t1
+
+    def margem(self, i, t):
+        """Margem da linha i: número, '??' (suspeita), 'ok' (inocentada) ou '!!' (o bug)."""
+        num = f"{i + 1:>2}"
+        if i == BUG["linha"] - 1:
+            bb = self.bloco("bug")
+            if bb["segs"] and t >= bb["segs"][0][0]:
+                _, fim_ed = self.editando(t)
+                return ("!!", BRIGHT) if t < fim_ed else (num, BRIGHT)
+        for j, (li, _) in enumerate(SUSPEITAS):
+            if li - 1 == i:
+                b = self.bloco(f"s{j + 1}")
+                if b["segs"] and b["zin"] + CAM_EASE <= t < b["clear_t"]:
+                    return "??", BRIGHT
+                if t >= b["clear_t"]:
+                    return "ok", DIM
+        return num, None
+
+    def status_bug(self, t):
+        te, fx = self.bloco("teste"), self.bloco("fix")
+        anim = ["[ .   ]", "[ ..  ]", "[ ... ]", "[  .. ]", "[   . ]"]
+        if t >= fx["res_t"]:
+            return "[ PASSOU ]", True, fx["res_t"]
+        if t >= fx["run0"]:
+            return anim[int((t - fx["run0"]) / 0.11) % len(anim)], False, None
+        if t >= te["res_t"]:
+            return "[ FALHOU ]", True, te["res_t"]
+        if t >= te["run0"]:
+            return anim[int((t - te["run0"]) / 0.11) % len(anim)], False, None
+        return "[ ? ]", False, None
+
+    # ---------- desenho
+    def draw_world(self, d, t):
+        g = self.g_code
+        ch = g.ch
+        fb = self.focus(t)
+        # assinatura + status
+        sp = self.tl["code"]["title"]
+        n = sp.n(t)
+        if n < len(sp.text):
+            vis = sp.text[:n]
+            self.txt(d, g, g.x(0), self.status_y, vis[:len(DEF)], BRIGHT)
+            self.txt(d, g, g.x(len(DEF)), self.status_y, vis[len(DEF):], DIM)
+        elif n > 0:
+            st, inv, t_res = self.status_bug(t)
+            line = status_line(st, self.cols_code)
+            cs = len(line) - len(st)
+            self.txt(d, g, g.x(0), self.status_y, DEF, BRIGHT)
+            self.txt(d, g, g.x(len(DEF)), self.status_y, line[len(DEF):cs], DIM)
+            if inv:
+                self.inverse(d, g, g.x(cs), self.status_y, st, 1.25 if t - t_res < 0.10 else 1.0)
+            else:
+                self.txt(d, g, g.x(cs), self.status_y, st, BRIGHT if st != "[ ? ]" else NORM)
+        # linhas do código
+        te, fxb = self.bloco("teste"), self.bloco("fix")
+        foco_li = None
+        if fb is not None and fb["focus"] and fb["zin"] <= t < fb["zout"] + CAM_EASE:
+            foco_li = fb["focus"][0][0]
+        edit_on, edit_fim = self.editando(t)
+        for i in range(len(CODIGO)):
+            y = self.code_y + i * ch
+            s = self.linha_atual(i, t)
+            k = 1.0 if (foco_li is None or foco_li == i) else 0.45
+            boost = 1.0
+            if 0 <= t - te["res_t"] < GLITCH_DUR:
+                s = glitch(s, int(t * FPS) * 31 + i)                  # dados corrompidos
+            if 0 <= t - fxb["res_t"] - 0.06 * i < 0.16:
+                boost = 1.3                                            # onda de brilho no PASSOU
+            mg, mlvl = self.margem(i, t)
+            if self.tl["code"]["code"][i].n(t) == 0:
+                mg = ""                                                # a margem nasce com a linha
+            self.txt(d, g, g.x(0), y, mg, (mlvl if mlvl is not None else DIM) * (1.0 if mlvl else k))
+            lvl = (BRIGHT if foco_li == i else NORM * k) * boost
+            if i == BUG["linha"] - 1 and edit_fim <= t < fxb["res_t"] + 0.6:
+                ed = fxb["edit"]
+                self.txt(d, g, g.x(GUT), y, s[:ed["p"]], lvl)
+                self.txt(d, g, g.x(GUT + ed["p"]), y, s[ed["p"]:], 1.25 if t - edit_fim < 0.12 else BRIGHT)
+            else:
+                self.txt(d, g, g.x(GUT), y, s, lvl)
+            if i == BUG["linha"] - 1 and edit_on:
+                self.cursor(d, g, g.x(GUT + len(s)), y)
+        # trecho em vídeo inverso enquanto a câmera está nele (suspeito: bloco mais fraco)
+        if fb is not None and fb["L"] != "fix":
+            for (a, b_, li, pos, n) in fb["segs"]:
+                if a - 0.05 <= t < b_ + 0.15:
+                    tok = CODIGO[li][pos:pos + n]
+                    forte = fb["L"] == "bug"
+                    lvl = (1.25 if t - a < 0.08 else 1.0) if forte else 0.55
+                    self.inverse(d, g, g.x(GUT + pos), self.code_y + li * ch, tok, lvl, raw=True)
+        self.draw_console(d, t)
+
+    def draw_console(self, d, t):
+        g = self.g_code
+        ys = [self.prompt_y + r * g.ch for r in range(PROMPT_ROWS)]
+        cb = None
+        for b in self.tl["blocks"]:
+            if b["cmd"] is not None and t >= b["cmd"].times[0] - 0.35 and t < SCENE3_T:
+                cb = b
+        if cb is None:
+            if t >= self.tl["prompt_t"]:
+                self.txt(d, g, g.x(0), ys[0], ">", BRIGHT)
+                if blink(t - self.tl["prompt_t"]):
+                    self.cursor(d, g, g.x(2), ys[0])
+            c0, c1 = self.tl["count"]
+            if c0 <= t < c1:                               # contagem regressiva
+                rem = c1 - t
+                nb = int(round(10 * rem / (c1 - c0)))
+                self.txt(d, g, g.x(2), ys[1], "AGUARDANDO RESPOSTA", NORM)
+                self.txt(d, g, g.x(2), ys[2], "[" + "#" * nb + "." * (10 - nb) + "]", NORM)
+                self.txt(d, g, g.x(15), ys[2], f"{math.ceil(rem):d}s", BRIGHT)
+            return
+        cmd = cb["cmd"]
+        s = cmd.text[:cmd.n(t)]
+        self.txt(d, g, g.x(0), ys[0], "> " + s, BRIGHT)
+        res_t = cb["res_t"] if cb["res_t"] is not None else math.inf
+        if t < cmd.times[0]:
+            show = blink(t - cb["T"])
+        elif t < cmd.end + 0.08:
+            show = True
+        else:
+            show = t >= res_t and blink(t - res_t)
+        if show:
+            self.cursor(d, g, g.x(2 + len(s)), ys[0])
+        k = bisect_right(cb["tr_t"], t) - 1
+        if cb["trace"] and t >= cb["run0"] and k >= 0:
+            l1, l2 = cb["trace"][k]
+            fresh = t - cb["tr_t"][k] < 0.07
+            lv = DIM if t >= res_t else (BRIGHT if fresh else NORM)
+            self.txt(d, g, g.x(2), ys[1], l1, lv)
+            self.txt(d, g, g.x(2), ys[2], l2, lv if cb["ok"] else (BRIGHT if t < res_t else NORM))
+        elif cb["run0"] <= t < res_t and not cb["trace"]:
+            dots = "." * (1 + int((t - cb["run0"]) / 0.18) % 3)
+            self.txt(d, g, g.x(2), ys[1], "executando" + dots, DIM)
+        if t >= res_t:
+            res = cb["res"]
+            i = res.find("ESPERADO")
+            lv = 1.25 if t - res_t < 0.08 else BRIGHT
+            if i < 0:
+                self.txt(d, g, g.x(2), ys[3], res, lv)
+            else:
+                self.txt(d, g, g.x(2), ys[3], res[:i], lv)
+                self.txt(d, g, g.x(2 + i), ys[3], res[i:], NORM)
+
+    # ---------- áudio
+    def audio_digitacao(self, m, fo, ticks):
+        sp = self.tl["code"]["title"]
+        for t in sp.times[:3]:
+            m.add(t, fo.key(), 0.12)
+        ticks(sp.times[3:], 0.03, 0.045, sp.text[3:])
+        for c in self.tl["code"]["code"]:
+            ticks(c.times, 0.024, 0.05, c.text)
+
+    def audio_blocos(self, m, fo):
+        for b in self.tl["blocks"]:
+            if b["sweep"]:
+                relay_degauss(m, b["T"], degauss=False)
+            cmd = b["cmd"]
+            if cmd is not None:
+                for i, t in enumerate(cmd.times):
+                    m.add(t, fo.key(), (0.13 if cmd.text[i] != " " else 0.08) * (0.7 if b["L"] == "bug" else 1.0))
+                m.add(cmd.end + 0.08, fo.key(True), 0.17)               # Enter
+            k = b["L"]
+            if k.startswith("s"):                                      # suspeito inocentado
+                for j, f in enumerate((1318.5, 987.77)):
+                    nn = int(0.05 * SR)
+                    sq = signal.sosfilt(lp(3500), polyblep_square(np.full(nn, f))) * env(nn, 0.001, 0.018)
+                    m.add(b["clear_t"] + j * 0.06, sq, 0.028, send=0.2)
+            elif k == "bug" and b["segs"]:                             # culpado: pulso grave
+                nn = int(0.22 * SR)
+                tt = np.arange(nn) / SR
+                sq = signal.sosfilt(lp(500), polyblep_square(np.full(nn, 87.3))) * np.exp(-tt / 0.07)
+                m.add(b["segs"][0][0] + 0.02, sq, 0.07, send=0.25)
+            elif k == "teste":
+                compute_blips(m, b["run0"], b["res_t"] - 0.05, int(b["T"]))
+                error_beep(m, b["res_t"])
+            elif k == "fix":
+                ed = b["edit"]
+                for t in ed["erase"]:                                  # backspace: tecla mais seca
+                    m.add(t, fo.key(), 0.07)
+                for i, t in enumerate(ed["typed"].times):
+                    m.add(t, fo.key(), 0.13 if ed["typed"].text[i] != " " else 0.08)
+                span = b["res_t"] - 0.15 - b["run0"]
+                for j in range(1, 11):
+                    m.add(b["run0"] + span * j / 10, fo.tick(), 0.08)
+                compute_blips(m, b["run0"], b["res_t"] - 0.1, 31)
+                pass_chord(m, b["res_t"], SCENE3_T - b["res_t"])
+            if b["res_t"] is not None:
+                for j in range(5):
+                    m.add(b["res_t"] + 0.02 + j * 0.018, fo.tick(), 0.05)
+
+
+def nova_cena(font_path):
+    return SceneBug(font_path) if FORMATO == "bug_hunt" else Scene(font_path)
+
+
 # =============================================================================
 # 5. PÓS-PROCESSAMENTO CRT P3 (luminância -> cor do fósforo)
 # =============================================================================
@@ -1092,7 +1506,7 @@ WARMUP = 45   # frames de aquecimento do afterglow em cada segmento
 
 def render_segment(args):
     font_path, f0, f1, path, ff = args
-    scene = Scene(font_path)
+    scene = nova_cena(font_path)
     crt = CRT(scene.fx)
     cmd = [ff, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
            "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264",
@@ -1115,9 +1529,13 @@ def stills_auto(scene):
     ts = [1.0, tl["header"][-1][0].end - 0.05, sum(tl["count"]) / 2]
     for b in tl["blocks"]:
         ts += [(a + e) / 2 for (a, e, *_) in b["segs"]]
+        if b.get("edit"):                                   # bug hunt: a linha sendo redigitada
+            ts.append((b["edit"]["typed"].times[0] + b["edit"]["typed"].end) / 2)
+        res_t = b.get("res_t")
         if b["tr_t"]:
-            ts.append(min(b["res_t"] - 0.1, b["tr_t"][-1] + 0.15))
-        ts.append(b["res_t"] + (0.25 if b["ok"] else 0.08))
+            ts.append(b["tr_t"][-1] + 0.15 if res_t is None else min(res_t - 0.1, b["tr_t"][-1] + 0.15))
+        if res_t is not None:
+            ts.append(res_t + (0.25 if b["ok"] else 0.08))
     ts += [SCENE3_T + 0.25, SCENE3_T + 1.2, SCENE3_T + 2.2, FLIP_T0 + FLIP_DUR / 2,
            scene.tl["name"].end + 0.2, DUR - 0.3]
     return [round(t, 2) for t in ts]
@@ -1126,7 +1544,7 @@ def stills_auto(scene):
 def render_stills(font_path, times, outdir=None):
     outdir = outdir or os.path.join(SAIDA, "stills")
     os.makedirs(outdir, exist_ok=True)
-    scene = Scene(font_path)
+    scene = nova_cena(font_path)
     crt = CRT(scene.fx)
     if times == "auto":
         times = stills_auto(scene)
@@ -1453,13 +1871,7 @@ def build_audio(scene, path, target_lufs=-21.0):
                 last = t
     for sp, _ in tl["header"]:
         ticks(sp.times, text=sp.text)
-    for L in LETTERS:
-        sp = tl["opts"][L]
-        for t in sp["title"].times[:8]:
-            m.add(t, fo.key(), 0.12)
-        ticks(sp["title"].times[8:], 0.03, 0.04)
-        for c in sp["code"]:
-            ticks(c.times, 0.024, 0.05, c.text)
+    scene.audio_digitacao(m, fo, ticks)
 
     # --- pulso de contagem: "pausa e escolhe"
     c_end = tl["count"][1]
@@ -1471,24 +1883,7 @@ def build_audio(scene, path, target_lufs=-21.0):
         s = signal.sosfilt(lp(700), polyblep_square(np.full(nn, 110.0))) * env(nn, 0.002, 0.04)
         m.add(t, s, 0.05 + 0.004 * k, send=0.15)
 
-    # --- blocos de resolução
-    for b in tl["blocks"]:
-        relay_degauss(m, b["T"], degauss=False)
-        cmd = b["cmd"]
-        for i, t in enumerate(cmd.times):
-            m.add(t, fo.key(), 0.13 if cmd.text[i] != " " else 0.08)
-        m.add(cmd.end + 0.08, fo.key(True), 0.17)                    # Enter
-        if b["ok"]:
-            span = b["res_t"] - 0.15 - b["run0"]
-            for k in range(1, 11):
-                m.add(b["run0"] + span * k / 10, fo.tick(), 0.08)
-            compute_blips(m, b["run0"], b["res_t"] - 0.1, 31)
-            pass_chord(m, b["res_t"], SCENE3_T - b["res_t"])
-        else:
-            compute_blips(m, b["run0"], b["res_t"] - 0.05, int(b["T"]))
-            error_beep(m, b["res_t"])
-        for k in range(5):
-            m.add(b["res_t"] + 0.02 + k * 0.018, fo.tick(), 0.05)
+    scene.audio_blocos(m, fo)
 
     # --- dinâmica: câmera, alvo, trace, tremida, varredura, contagem
     fxs = scene.fx
@@ -1650,7 +2045,69 @@ def mix_voice(bed, voice, path, voice_lufs=-16.0, master_lufs=-14.0, duck_db=-8.
 # =============================================================================
 # 8. TESTE DAS OPÇÕES E CHECAGEM DA SAFE ZONE
 # =============================================================================
+def testar_bug(n_aleatorios=5000):
+    """Bug hunt: monta a função da tela (com o bug) e a corrigida (a linha BUG trocada
+    pela correção). A corrigida passa em tudo; a com bug falha no TESTE mostrado, com
+    a saída de `res`; a correção muda exatamente 1 linha."""
+    import ast
+    import copy
+    import random
+    nome = DEF.split("def ", 1)[1].split("(", 1)[0].strip()
+    fix = list(CODIGO)
+    fix[BUG["linha"] - 1] = BUG["correcao"]
+    fns = {}
+    for rot, corpo in (("bug", CODIGO), ("fix", fix)):
+        ns = {}
+        exec(compile(DEF + "\n" + "\n".join("    " + l for l in corpo), f"<{rot}>", "exec"), ns)
+        fns[rot] = ns[nome]
+    ref, gerar, confere = _C["referencia"], _C["gerar_caso"], _C.get("confere")
+    rng = random.Random(42)
+    casos = [tuple(c) for c in _C.get("CASOS_FIXOS", [])] + [tuple(gerar(rng)) for _ in range(n_aleatorios)]
+
+    def roda(f, caso):
+        try:
+            return True, f(*copy.deepcopy(caso))
+        except Exception as e:
+            return False, f"{type(e).__name__}: {e}"
+
+    def passa(r, caso):
+        ok, val = r
+        return ok and (confere(val, caso) if confere else val == ref(*copy.deepcopy(caso)))
+
+    ok_geral = True
+    f_fix = sum(not passa(roda(fns["fix"], c), c) for c in casos)
+    f_bug = sum(not passa(roda(fns["bug"], c), c) for c in casos)
+    print(f"  corrigida: {f_fix}/{len(casos)} falhas" + ("   <-- ERRO" if f_fix else ""))
+    print(f"  com bug:   {f_bug}/{len(casos)} falhas" + ("" if f_bug else "   <-- ERRO: o bug nunca aparece"))
+    ok_geral &= f_fix == 0 and f_bug > 0
+    call = ast.parse(TESTE["cmd"], mode="eval").body
+    caso = tuple(ast.literal_eval(a) for a in call.args)
+    r = roda(fns["bug"], caso)
+    mostrado = "-> " + (repr(r[1]) if r[0] else r[1])
+    esperado = repr(ref(*copy.deepcopy(caso)))
+    linha = f"  teste: {TESTE['cmd']} {mostrado}  esperado {esperado}"
+    if not (call.func.id == nome and not passa(r, caso) and TESTE["res"].startswith(mostrado)
+            and TESTE["res"].rstrip().endswith(esperado) and passa(roda(fns["fix"], caso), caso)):
+        ok_geral = False
+        linha += f"   <-- ERRO (res na tela: {TESTE['res']!r}; o nome da função é {nome!r})"
+    print(linha)
+    for li, tok in SUSPEITAS:
+        if tok not in CODIGO[li - 1]:
+            ok_geral = False
+            print(f"  <-- ERRO: suspeito {tok!r} não está na linha {li}")
+    if BUG["trecho"] not in CODIGO[BUG["linha"] - 1]:
+        ok_geral = False
+        print(f"  <-- ERRO: trecho do bug {BUG['trecho']!r} não está na linha {BUG['linha']}")
+    if BUG["linha"] in [li for li, _ in SUSPEITAS]:
+        ok_geral = False
+        print("  <-- ERRO: a linha do bug não pode ser suspeita inocentada")
+    print("TESTE OK: a corrigida passa em tudo e o bug falha no teste mostrado." if ok_geral else "TESTE FALHOU.")
+    return ok_geral
+
+
 def testar(n_aleatorios=5000):
+    if FORMATO == "bug_hunt":
+        return testar_bug(n_aleatorios)
     """Monta as 4 funções a partir do código mostrado na tela e roda contra a referência
     do conteúdo. Só a correta pode passar em tudo; cada incorreta precisa falhar
     exatamente no `cmd` mostrado, com a saída de `res`."""
@@ -1707,7 +2164,7 @@ def testar(n_aleatorios=5000):
 def checar_safe_zone(font_path, passo=4):
     """Nenhum pixel aceso fora de X 50..910 x Y 220..1590, inclusive na transformação final.
     O power-on (ponto -> linha -> tela, até POWER_T) é a física do tubo e fica de fora."""
-    scene = Scene(font_path)
+    scene = nova_cena(font_path)
     fora = np.ones((H, W), bool)
     fora[SAFE_Y0:SAFE_Y1, SAFE_X0:SAFE_X1] = False
     ruins = []
@@ -1756,8 +2213,21 @@ def render_capa(font_path, out):
         d.text((x, y + g.dy), s, font=g.font, fill=int(round(min(lvl, 1.0) * 255)))
 
     titulo = _wrap(META["titulo"], 14)
-    chamada = _C.get("CAPA_CHAMADA", "> COMENTA A LETRA")
-    alturas = [92, 56, len(titulo) * 120, 64, 4 * 60, 64, 60, 110, 52]
+    if len(titulo) == 2:                  # equilibra as 2 linhas (evita uma palavra sozinha)
+        ws = META["titulo"].split()
+        cortes = [(" ".join(ws[:i]), " ".join(ws[i:])) for i in range(1, len(ws))]
+        cortes = [c for c in cortes if max(map(len, c)) <= 14]
+        if cortes:
+            titulo = list(min(cortes, key=lambda c: max(map(len, c))))
+    bug = FORMATO == "bug_hunt"
+    chamada = _C.get("CAPA_CHAMADA", "> COMENTA A LINHA" if bug else "> COMENTA A LETRA")
+    if bug:                       # o código numerado, como no vídeo
+        linhas = [(DEF + " [ ? ]", None)] + [(f"{i + 1:>2} " + l, i) for i, l in enumerate(CODIGO)]
+        ccw = min(24.0, 880.0 / max(len(l) for l, _ in linhas))
+        meio = len(linhas) * 2.3 * ccw
+    else:
+        meio = 4 * 60
+    alturas = [92, 56, len(titulo) * 120, 64, meio, 64, 60, 110, 52]
     y = H / 2 - sum(alturas) / 2
     # 1) a série numerada em vídeo inverso
     cw = 46.0
@@ -1771,9 +2241,19 @@ def render_capa(font_path, out):
         texto(60.0, W / 2 - len(ln) * 30.0, y, ln, BRIGHT)
         y += 120
     y += alturas[3]
-    # 3) as 4 opções em aberto
+    # 3) as 4 opções em aberto (no bug hunt: o código numerado)
+    if bug:
+        x = W / 2 - max(len(l) for l, _ in linhas) * ccw / 2
+        for l, i in linhas:
+            if i is None:
+                texto(ccw, x, y, DEF, BRIGHT)
+                texto(ccw, x + (len(DEF) + 1) * ccw, y, "[ ? ]", BRIGHT)
+            else:
+                texto(ccw, x, y, l[:GUT], DIM)
+                texto(ccw, x + GUT * ccw, y, l[GUT:], NORM)
+            y += 2.3 * ccw
     cw = 24.0
-    for L in LETTERS:
+    for L in ([] if bug else LETTERS):
         s = title_line(L, "[ ? ]", 30)
         x = W / 2 - len(s) * cw / 2
         texto(cw, x, y, s[:8], NORM)
@@ -1805,7 +2285,9 @@ def escrever_post(out):
     tags += [t for t in _C.get("POST_TAGS", []) if t not in tags]
     corpo = _C.get("POST_TEXTO") or (
         f"{gancho}\n\n"
-        f"{SERIE_TAG}: {META['titulo'].capitalize()}\nSó uma das 4 opções funciona. Comenta A, B, C ou D 👇\n\n"
+        f"{SERIE_TAG}: {META['titulo'].capitalize()}\n"
+        + ("Onde está o bug? Comenta o número da linha 👇\n\n" if FORMATO == "bug_hunt"
+           else "Só uma das 4 opções funciona. Comenta A, B, C ou D 👇\n\n") +
         "Erro comum em Python que cai em entrevista de programação. "
         "Se você é Python iniciante, salva pra treinar.")
     with open(out, "w", encoding="utf-8") as f:
@@ -1819,11 +2301,13 @@ Termos de programação em inglês (nomes de funções, None, return, if, set, d
 Leia os números exatamente como estão escritos (já estão por extenso).
 Reticências são uma pausa curta. Linha em branco é uma respiração entre blocos.
 A primeira frase é um gancho: diga com intriga, como quem conta um segredo.
-Nas opções erradas, use o tom de quem pegou a pegadinha. O "Passou!" final sai com energia."""
+{tom} O "Passou!" final sai com energia."""
+TOM_VOZ = {"quiz": "Nas opções erradas, use o tom de quem pegou a pegadinha.",
+           "bug_hunt": "Nos suspeitos, tom de investigação; ao achar o bug, tom de quem pegou o culpado."}
 
 
 def escrever_roteiro(out):
-    blocos = [[fl for k, _, fl in FALAS if k == "abertura"]] + [[fl for k, _, fl in FALAS if k == L] for L in ORDEM]
+    blocos = [[fl for k, _, fl in FALAS if k == "abertura"]] + [[fl for k, _, fl in FALAS if k == L] for L in ETAPAS]
     palavras = sum(len(fl.split()) for _, _, fl in FALAS)
     fala_total = sum(b - a for a, b in TEMPOS)
     L_ = []
@@ -1838,7 +2322,7 @@ def escrever_roteiro(out):
     L_.append("")
     L_.append("1. SYSTEM INSTRUCTIONS / DIREÇÃO DE VOZ")
     L_.append("-" * 78)
-    L_.append(DIRECAO_VOZ)
+    L_.append(DIRECAO_VOZ.format(tom=TOM_VOZ.get(FORMATO, "")))
     L_.append("")
     L_.append("2. TEXTO PARA GERAR O ÁUDIO")
     L_.append("-" * 78)
@@ -1851,10 +2335,20 @@ def escrever_roteiro(out):
     ev = []
     for i, (k, lg, fl) in enumerate(FALAS):
         a, b = TEMPOS[i]
-        quem = "abertura" if k == "abertura" else f"opção {k}"
+        quem = "abertura" if k == "abertura" else (f"opção {k}" if FORMATO == "quiz" else k)
         ev.append((a, f"{a:6.2f}-{b:6.2f}  {quem:9s}  {lg}"))
     c0 = [s[0] for s in SUBS if "PAUSA" in s[2]][0]
-    ev.append((c0 + 1e-3, f"{c0:6.2f}         tela       contagem regressiva até {RESOLVE[0][1]:.2f} s"))
+    ev.append((c0 + 1e-3, f"{c0:6.2f}         tela       contagem regressiva até {BLOCOS_T[0][1]:.2f} s"))
+    if FORMATO == "bug_hunt":
+        for k, T in BLOCOS_T:
+            if k[0] == "s" and k[1:].isdigit():
+                nome = f"suspeito: linha {SUSPEITAS[int(k[1:]) - 1][0]} (zoom e depois 'ok')"
+            else:
+                nome = {"teste": "roda o teste", "bug": "zoom no bug + trace",
+                        "fix": "a linha do bug é apagada e redigitada"}[k]
+            ev.append((T, f"{T:6.2f}         tela       {nome}"))
+        ev.append((RES["teste"], f"{RES['teste']:6.2f}         tela       [ FALHOU ]  {TESTE['res']}"))
+        ev.append((RES["fix"], f"{RES['fix']:6.2f}         tela       [ PASSOU ]  {TESTES_OK['res']}"))
     for L, T in RESOLVE:
         o = OPTIONS[L]
         ev.append((T, f"{T:6.2f}         tela       bloco da opção {L}: varredura + zoom no trecho"))
@@ -1926,7 +2420,7 @@ def main():
     try:
         print("Sintetizando a trilha ...")
         wav = os.path.join(tmp, "trilha.wav")
-        bed = build_audio(Scene(font_path), wav)
+        bed = build_audio(nova_cena(font_path), wav)
         wav_voz = None
         if NARRACAO and args.narracao and os.path.exists(args.narracao):
             print("Mixando a narração:", args.narracao)

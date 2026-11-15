@@ -1,10 +1,10 @@
 {
   "meta": {
     "versao": 1,
-    "atualizado_em": "2026-11-14",
+    "atualizado_em": "2026-11-15",
     "series": {
       "quiz": { "rotulo": "QUIZ", "proximo_numero": 2 },
-      "bug_hunt": { "rotulo": "BUG", "proximo_numero": 1 },
+      "bug_hunt": { "rotulo": "BUG", "proximo_numero": 2 },
       "saida_misteriosa": { "rotulo": "SAÍDA", "proximo_numero": 1 },
       "antes_depois": { "rotulo": "TURBO", "proximo_numero": 1 }
     },
@@ -207,7 +207,7 @@
       "fonte": { "tipo": "leetcode", "numero": 1480, "nome": "Running Sum of 1d Array" },
       "dificuldade": "facil",
       "ideia": "for i in range(len(nums)): nums[i] += nums[i-1]. Em i=0, nums[-1] é o último ([1,2,3] -> [4,6,9]). Correção: range(1, len(nums)).",
-      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+      "letra_correta": null, "numero": 1, "status": "produzido", "produzido_em": "2026-11-15", "postado_em": null
     },
     {
       "id": "bug-plus-one",

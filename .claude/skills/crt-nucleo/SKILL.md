@@ -72,6 +72,18 @@ O motor é `engine/gerar_video_crt.py` e cada vídeo é um arquivo `conteudos/<i
 
     Quando o WAV chegar, use a skill `crt-narracao`.
 
+## Mexeu no motor? Rode a regressão do quiz
+O motor atende vários formatos. Uma mudança feita para um formato não pode alterar os outros.
+- Depois de mexer, rode para **cada vídeo de referência** (um por formato; ver `engine/regressao/`):
+  ```
+  PY engine\regressao.py conteudos\quiz-two-sum.py
+  PY engine\regressao.py conteudos\bug-running-sum.py
+  ```
+  Os 3 hashes (frames do `draw()`, stills com CRT e trilha) precisam ser **idênticos**. Cada rodada leva ~1 a 2 min.
+- Se a mudança **deve** alterar um vídeo (correção visual de propósito), confira a folha de conferência dele e regrave a referência com `--salvar`. Explique o motivo no commit.
+- Mudanças só de um formato ficam atrás de `FORMATO == ...` ou em parâmetros por bloco (ex.: `zmin`).
+- Cada formato novo ganha um vídeo de referência com `--salvar`.
+
 ## Lote
 - São 2 a 3 vídeos por sessão.
 - Renderize um em segundo plano enquanto escreve e testa o próximo.
@@ -84,3 +96,5 @@ O motor é `engine/gerar_video_crt.py` e cada vídeo é um arquivo `conteudos/<i
 - **Recuo como bug:** no `focus`, inclua os espaços: `"        seen[x] = i"`.
 - **Câmera:** o `focus` precisa estar literalmente na linha indicada. O motor dá erro se não estiver.
 - **Saídas:** `saida/` e `entrada/` ficam fora do git. Versione só o conteúdo e a pauta.
+- **Grade justa demais:** se a grade ocupar exatamente 860 px, o glifo da última coluna passa de x = 910 e o `--checar` falha. O layout do bug hunt reserva 16 px de folga.
+- **Heredoc no Git Bash:** sequências como `\n` e `\` no fim de linha se perdem dentro de heredocs com Python. Para editar código com isso, use a ferramenta Edit.

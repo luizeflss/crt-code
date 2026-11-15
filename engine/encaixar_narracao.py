@@ -228,15 +228,11 @@ def main():
         alertas += bool(flag)
         print(f" {k:3d}  {a:6.2f}-{b:6.2f}    {va:6.2f}-{vb:6.2f}      {r:4.2f}     {lg[:44]}{flag}")
 
-    # instante do resultado: a(s) última(s) palavra(s) da 2ª fala de cada opção
-    res_t, first = {}, {}
-    for k, (kind, _, _) in enumerate(g.FALAS):
-        if kind != "abertura" and kind not in first:
-            first[kind] = k
+    # instante do resultado: a(s) última(s) palavra(s) da fala que termina no resultado
+    res_t = {}
     n_pal = getattr(g, "_C", {}).get("RES_PALAVRAS", {})
     res_med = {}
-    for L in g.ORDEM:
-        k = first[L] + 1
+    for L, k in g.RES_FALAS.items():
         va, vb = tempos[k]
         ritmo = (vb - va) / max(0.1, escala * esperado[k])
         n = n_pal.get(L, 1)
@@ -248,10 +244,10 @@ def main():
             res_t[L] = round(va + (rs[-1][0] - a) + 0.03, 3)
             res_med[L] = True
 
-    s3 = max(s3, res_t[g.ORDEM[-1]] + 0.9)                # o mesmo cálculo do motor
+    s3 = max(s3, res_t[g.FINAL_RES] + 0.9)                # o mesmo cálculo do motor
     dur = math.ceil(max(g.DUR_MIN + 0.5, s3 + g.END_MIN) * g.FPS) / g.FPS
     print(f"\nCena 3 em {s3:.2f} s  ->  vídeo de {dur:.2f} s")
-    print("Resultados: " + "  ".join(f"{L} {res_t[L]:.2f}s{' (medido)' if L in res_med else ''}" for L in g.ORDEM))
+    print("Resultados: " + "  ".join(f"{L} {res_t[L]:.2f}s{' (medido)' if L in res_med else ''}" for L in g.RES_FALAS))
     if prob == "longo":
         sys.exit("ERRO: mesmo a 1,10x a fala passa de 70 s. Encurte o texto do roteiro e gere o WAV de novo.")
     if prob == "curto":
@@ -265,7 +261,7 @@ def main():
               f"# WAV: {os.path.relpath(wav, RAIZ).replace(os.sep, '/')}" + (f" (atempo {fator}x)" if fator != 1.0 else ""),
               "TEMPOS = [", *[f"    ({a:.3f}, {b:.3f})," for a, b in tempos], "]",
               "NARRACAO = [", *[f"    ({a:.3f}, {b:.3f}, {v:.3f})," for a, b, v in narr], "]",
-              "RES_T = {" + ", ".join(f'"{L}": {res_t[L]:.3f}' for L in g.ORDEM) + "}"]
+              "RES_T = {" + ", ".join(f'"{L}": {res_t[L]:.3f}' for L in g.RES_FALAS) + "}"]
     if fator != 1.0:
         linhas.append(f'NARRACAO_ARQUIVO = "{os.path.relpath(usado, RAIZ).replace(os.sep, "/")}"')
     linhas.append(FIM)
