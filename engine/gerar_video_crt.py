@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-gerar_video_crt.py
-==================
-Quiz "LeetCode 242 - Valid Anagram" em estética de terminal CRT P3 âmbar.
+gerar_video_crt.py: motor do crt_code
+=====================================
+Renderiza um vídeo vertical (1080x1920, 60 fps, 65 a 70 s) em estética de terminal
+CRT P3 âmbar a partir de um arquivo de conteúdo `conteudos/<id>.py`.
 
-Gera `video_desafio_sem_narracao.mp4`:
-  * 1080x1920 (9:16), 60 fps, 60 s, H.264 + AAC 48 kHz
   * Grade de caracteres monoespaçada (VT323), respeitando as TikTok Safe Zones
   * Pós CRT: afterglow (tau = 0.1 s), curvatura, bloom, scanlines, vinheta,
     flicker e ruído, tudo calculado de forma determinística
-  * Trilha SEM VOZ: hum do monitor, cliques de teclado, ticks de teletipo,
-    bips de erro, acorde de confirmação e sintetizador analógico no end card
+  * Trilha SEM VOZ sintetizada; com entrada/<id>.wav, mixa também a narração
 
-Dependências:  pip install numpy pillow scipy imageio[ffmpeg]
-Uso:           python gerar_video_crt.py
-               python gerar_video_crt.py --stills 5,18,45,58     (PNGs de conferência)
-               python gerar_video_crt.py --workers 4
+Saídas em saida/<id>/: video_sem_narracao.mp4, video_com_narracao.mp4 (com o WAV),
+capa.png, post.txt, roteiro_google_ai_studio.txt e stills/.
+
+Uso (da raiz do repositório, com o venv):
+  python engine/gerar_video_crt.py conteudos/<id>.py --testar          testa as 4 opções
+  python engine/gerar_video_crt.py conteudos/<id>.py --extras          roteiro, post.txt, capa
+  python engine/gerar_video_crt.py conteudos/<id>.py --stills 3,14,24  PNGs de conferência
+  python engine/gerar_video_crt.py conteudos/<id>.py --checar          safe zone em todos os frames
+  python engine/gerar_video_crt.py conteudos/<id>.py --workers 8       vídeo completo + extras
 """
 import os
 import sys
@@ -37,10 +40,8 @@ from scipy.io import wavfile
 # =============================================================================
 # 0. FORMATO E SAFE ZONES
 # =============================================================================
-W, H, FPS, DUR = 1080, 1920, 60, 60.0
-NFR = int(round(FPS * DUR))
+W, H, FPS = 1080, 1920, 60
 SR = 48000
-OUT_FILE = "video_desafio_sem_narracao.mp4"
 
 # Medido num print real do TikTok (vídeo exibido em escala ~0,92):
 #   barra de busca/abas terminam em y ~200 | legenda do post começa em y ~1735
@@ -52,128 +53,119 @@ SAFE_Y0, SAFE_Y1 = TOP_SAFE, H - BOTTOM_SAFE          # 220 .. 1590
 # Níveis de brilho (luminância do fósforo, 0..1). A cor sai da rampa P3.
 DIM, NORM, INV, BRIGHT = 0.30, 0.62, 0.80, 1.00
 TAU = 0.1                                             # afterglow (s)
+POWER_T = 0.30                                        # o CRT liga em 0,3 s; o gancho começa aí
+
+# Duração: o Creator Rewards só paga vídeos com mais de 1 min
+DUR_MIN, DUR_MAX = 65.0, 70.0
+END_MIN, END_MAX = 7.5, 10.5                          # Cena 3 (ícone), em segundos
 
 # =============================================================================
-# 1. CONTEÚDO DO DESAFIO (tudo embutido)
+# 1. CONTEÚDO (conteudos/<id>.py) E LINHA DO TEMPO DA FALA
 # =============================================================================
-HEADER = [
-    ("LEETCODE 242 :: FÁCIL :: PYTHON", BRIGHT),
-    ("=", DIM),                                         # régua: ocupa a largura toda
-    ("anagram.py   'anagram','nagaram' -> True", NORM),
-    ("S E T TÊM AS MESMAS LETRAS? QUAL ACERTA?", BRIGHT),
-]
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# 4 opções (até 6 linhas; 5 ou menos deixam a fonte maior).
-#   mark  = linhas que ganham ">" e brilho quando a opção está em foco
-#   focus = [(linha, trecho)] alvos da câmera: push-in até o trecho, que acende em
-#           vídeo inverso; com 2 alvos a câmera faz um pan de um para o outro
-#   trace = quadros (linha1, linha2) da execução passo a passo no console, exibidos
-#           entre o Enter do comando e o resultado (na correta: testes rolando)
-OPTIONS = {
-    "A": dict(  # falha: set() ignora quantas vezes cada letra aparece
-        code=["if len(s) != len(t): return False",
-              "return set(s) == set(t)"],
-        ok=False, mark=[1],
-        focus=[(1, "set(s) == set(t)")],
-        trace=[("len(s) == len(t): 3 == 3", ""),
-               ("set(s) = {a, b}", "set(t) = {a, b}   -> True")],
-        cmd="opcao_a('aab', 'abb')",
-        res="-> True        ESPERADO False",
-        res_t=35.88),
-    "B": dict(  # falha: `-=` direto quebra com letra que não está em s
-        code=["c = {}",
-              "for ch in s: c[ch] = c.get(ch, 0) + 1",
-              "for ch in t: c[ch] -= 1",
-              "return all(v == 0 for v in c.values())"],
-        ok=False, mark=[2],
-        focus=[(2, "c[ch] -= 1")],
-        trace=[("c = {r: 1, a: 1, t: 1}", ""),
-               ("t: car", "   ^   c['c'] -= 1   KeyError!")],
-        cmd="opcao_b('rat', 'car')",
-        res="-> KeyError: 'c'   ESPERADO False",
-        res_t=27.15),
-    "C": dict(  # CORRETA: soma em s, subtrai em t, confere se tudo zerou
-        code=["c = {}",
-              "for ch in s: c[ch] = c.get(ch, 0) + 1",
-              "for ch in t: c[ch] = c.get(ch, 0) - 1",
-              "return all(v == 0 for v in c.values())"],
-        ok=True, mark=[2, 3],
-        focus=[(2, "c.get(ch, 0) - 1"), (3, "all(v == 0 for v in c.values())")],
-        trace=[("'anagram','nagaram' -> True   OK", ""),
-               ("'anagram','nagaram' -> True   OK", "'rat','car'         -> False  OK"),
-               ("'rat','car'         -> False  OK", "'aab','abb'         -> False  OK"),
-               ("'aab','abb'         -> False  OK", "'ab','a'            -> False  OK"),
-               ("'ab','a'            -> False  OK", "'a','a'             -> True   OK")],
-        cmd="rodar_testes(opcao_c)",
-        res="-> 5/5 OK  ::  O(n)",
-        res_t=52.89),
-    "D": dict(  # falha: só barra contagem negativa; não vê letra sobrando em s
-        code=["c = {}",
-              "for ch in s: c[ch] = c.get(ch, 0) + 1",
-              "for ch in t:",
-              "    c[ch] = c.get(ch, 0) - 1",
-              "    if c[ch] < 0: return False",
-              "return True"],
-        ok=False, mark=[4, 5],
-        focus=[(4, "if c[ch] < 0: return False"), (5, "return True")],
-        trace=[("c = {a: 1, b: 1}", ""),
-               ("t: a", "   ^   c['a'] = 0   ok"),
-               ("c = {a: 0, b: 1}", "fim do t -> return True")],
-        cmd="opcao_d('ab', 'a')",
-        res="-> True        ESPERADO False",
-        res_t=46.04),
-}
-LETTERS = ["A", "B", "C", "D"]
-# Ordem da resolução: 3 incorretas primeiro, a correta por último.
-RESOLVE = [("B", 19.06), ("A", 27.65), ("D", 36.3), ("C", 46.34)]
-SCENE3_T = 53.69          # logo depois da última palavra da narração
 
-# Faixa LOG >: (início, fim da janela, texto, fim da fala). 2 legendas por opção:
-# a 1ª (o bug) acompanha o zoom; a 2ª (o teste) começa quando a câmera volta.
-SUBS = [
-    (0.45, 3.96, "LEETCODE 242: VALID ANAGRAM.", 3.73),
-    (3.96, 11.04, "T É ANAGRAMA DE S? MESMAS LETRAS, MESMA QUANTIDADE.", 10.75),
-    (11.04, 15.43, "ANAGRAM E NAGARAM: TRUE. RAT E CAR: FALSE.", 15.27),
-    (15.43, 19.36, "SÓ UMA DESSAS 4 FUNCIONA. PAUSA... E ESCOLHE.", 19.06),
-    (19.36, 23.74, "OPÇÃO B SUBTRAI DIRETO COM -=... SEM PENSAR EM LETRA NOVA.", 23.57),
-    (23.74, 27.95, "EM RAT E CAR, O C NÃO ESTÁ NO DICIONÁRIO: KEYERROR!", 27.65),
-    (27.95, 32.95, "OPÇÃO A COMPARA OS SETS... MAS SET IGNORA REPETIÇÃO.", 32.80),
-    (32.95, 36.60, "AAB E ABB VIRAM O MESMO CONJUNTO: TRUE.", 36.30),
-    (36.60, 42.38, "OPÇÃO D SÓ BARRA NEGATIVO... E NO FIM DIZ TRUE.", 42.20),
-    (42.38, 46.64, "COM AB E A, SOBRA UM B... E ELA DIZ TRUE.", 46.34),
-    (46.64, 50.52, "SOBROU A C. SOMA EM S, SUBTRAI EM T... E CONFERE SE ZEROU.", 50.38),
-    (50.52, 53.69, "UMA PASSADA EM CADA STRING, O(N). PASSOU!", 53.44),
-]
+def _caminho_conteudo():
+    p = os.environ.get("CRT_CONTEUDO")             # processos filhos do --workers
+    if p:
+        return p
+    for a in sys.argv[1:]:
+        if a.endswith(".py") and not a.startswith("-"):
+            return a
+    sys.exit("Uso: python engine/gerar_video_crt.py conteudos/<id>.py [--testar|--extras|--stills|--checar]")
 
-# Narração: Google AI Studio, cortada frase a frase (se passar do tempo, acelerada com atempo)
-# e cortada frase a frase: (início, fim no arquivo) -> início no vídeo. As janelas dos
-# blocos (RESOLVE) e o início da Cena 3 foram calculados a partir da fala.
-NARRACAO_PADRAO = "leetcode242_narracao.wav"
-NARRACAO = [
-    (0.03, 3.31, 0.450),
-    (3.54, 5.89, 3.960),
-    (6.05, 10.33, 6.470),
-    (10.62, 12.16, 11.040),
-    (12.28, 12.70, 12.700),
-    (12.92, 14.18, 13.340),
-    (14.19, 14.85, 14.610),
-    (15.01, 16.90, 15.430),
-    (17.11, 17.80, 17.530),
-    (17.96, 18.64, 18.380),
-    (20.50, 24.71, 19.360),
-    (24.88, 28.79, 23.740),
-    (29.82, 34.67, 27.950),
-    (34.82, 37.58, 32.950),
-    (37.75, 38.17, 35.880),
-    (39.19, 44.79, 36.600),
-    (44.97, 47.74, 42.380),
-    (48.51, 49.30, 45.550),
-    (49.45, 53.19, 46.640),
-    (53.33, 55.54, 50.520),
-    (55.70, 56.25, 52.890),
-]
 
+CONTEUDO = os.path.abspath(_caminho_conteudo())
+os.environ["CRT_CONTEUDO"] = CONTEUDO
+_C = {}
+with open(CONTEUDO, encoding="utf-8") as _f:
+    exec(compile(_f.read(), CONTEUDO, "exec"), _C)
+
+META = _C["META"]
+ID = META["id"]
 PROFILE = "crt_code"
+OPTIONS = _C["OPTIONS"]
+LETTERS = ["A", "B", "C", "D"]
+ORDEM = _C["ORDEM"]
+SERIE_TAG = f"{META['serie']} #{META['numero']:02d}"
+
+# Cabeçalho: série numerada (nunca "LeetCode" na tela), exemplo e título
+HEADER = [
+    (f"{SERIE_TAG} :: {META['dificuldade']} :: PYTHON", BRIGHT),
+    ("=", DIM),                                         # régua: ocupa a largura toda
+    (_C["EXEMPLO"], NORM),
+    (META["titulo"], BRIGHT),
+]
+
+# Falas na ordem do vídeo: a abertura (1ª = gancho; a última fala em PAUSA) e
+# 2 por opção (1ª = o bug, durante o zoom; 2ª = o teste, termina no resultado).
+FALAS = [("abertura", lg, fl) for lg, fl in _C["ABERTURA"]]
+for _L in ORDEM:
+    FALAS += [(_L, lg, fl) for lg, fl in _C["RESOLUCAO"][_L]]
+
+assert sorted(ORDEM) == LETTERS, "ORDEM precisa ter A, B, C e D"
+assert [L for L in LETTERS if OPTIONS[L]["ok"]] == [ORDEM[-1]], "a correta (única) resolve por último"
+assert all(len(_C["RESOLUCAO"][L]) == 2 for L in LETTERS), "cada opção tem exatamente 2 falas"
+assert any("PAUSA" in lg for lg, _ in _C["ABERTURA"]), "a abertura precisa de uma legenda com PAUSA"
+
+SEG_POR_PALAVRA = 0.345     # ritmo medido da Aoede no AI Studio (~2,9 palavras/s)
+RES_LEAD = 0.40             # o resultado cai ~0,4 s antes do fim da 2ª fala (a última palavra)
+
+
+def dur_fala(fala):
+    return (SEG_POR_PALAVRA * len(fala.split()) + 0.28 * fala.count("...")
+            + 0.10 * sum(fala.count(c) for c in ",:;"))
+
+
+def estimar_tempos():
+    """Tempo (início, fim) de cada fala antes de existir o WAV."""
+    out = []
+    for k, (kind, _, fl) in enumerate(FALAS):
+        if k == 0:
+            t = POWER_T
+        else:
+            pk = FALAS[k - 1][0]
+            pa, pb = out[-1]
+            if kind == pk:
+                t = pb + (0.30 if kind == "abertura" else 0.20)
+            elif pk == "abertura":
+                t = max(pb + 0.45, pa + 4.0) + 0.30       # contagem regressiva
+            else:
+                t = pb + 0.60                             # respiro depois do resultado
+        out.append((round(t, 2), round(t + dur_fala(fl), 2)))
+    return out
+
+
+ESTIMADO = "TEMPOS" not in _C
+TEMPOS = estimar_tempos() if ESTIMADO else [tuple(x) for x in _C["TEMPOS"]]
+assert len(TEMPOS) == len(FALAS), f"TEMPOS tem {len(TEMPOS)} itens; FALAS tem {len(FALAS)}"
+
+# Derivados: blocos da resolução, instante do resultado, início da Cena 3 e legendas
+RESOLVE, _first = [], {}
+for _k, (_kind, _, _) in enumerate(FALAS):
+    if _kind != "abertura" and _kind not in _first:
+        _first[_kind] = _k
+for _L in ORDEM:
+    RESOLVE.append((_L, round(TEMPOS[_first[_L]][0] - 0.30, 3)))
+    OPTIONS[_L]["res_t"] = _C.get("RES_T", {}).get(_L, round(TEMPOS[_first[_L] + 1][1] - RES_LEAD, 3))
+SCENE3_T = round(TEMPOS[-1][1] + 0.25, 3)
+SUBS = [(TEMPOS[i][0], TEMPOS[i + 1][0] if i + 1 < len(FALAS) else SCENE3_T, FALAS[i][1], TEMPOS[i][1])
+        for i in range(len(FALAS))]
+
+DUR = math.ceil(max(DUR_MIN + 0.5, SCENE3_T + END_MIN) * FPS) / FPS
+NFR = int(round(FPS * DUR))
+DURACAO_ERRO = None
+if DUR > DUR_MAX:
+    DURACAO_ERRO = f"fala longa demais: a Cena 3 começa em {SCENE3_T:.1f} s e o vídeo teria {DUR:.1f} s (máx. {DUR_MAX})"
+elif DUR - SCENE3_T > END_MAX:
+    DURACAO_ERRO = f"fala curta demais: a Cena 3 começa em {SCENE3_T:.1f} s (mín. {DUR_MIN + 0.5 - END_MAX:.1f} s)"
+
+# Narração: trechos do WAV (início, fim no arquivo) -> início no vídeo
+NARRACAO = _C.get("NARRACAO", [])
+NARRACAO_PADRAO = os.path.join(RAIZ, "entrada", ID + ".wav")
+SAIDA = os.path.join(RAIZ, "saida", ID)
+CTA_FIM = _C.get("CTA_FIM", f"> SEGUE PRO {META['serie']} #{META['numero'] + 1:02d}")
+
 
 # =============================================================================
 # 2. FONTE (VT323, OFL) COM FALLBACK
@@ -326,12 +318,13 @@ def build_timeline(cols_code):
     rng = np.random.default_rng(7)
     tl = {}
     # --- cabeçalho
-    hdr, t = [], 0.45
-    for text, lvl in HEADER:
+    # A abertura nasce com a câmera perto: a série é digitada grande enquanto o gancho
+    # é falado, a câmera desce para o título (digitação dramática) e depois abre.
+    hdr, t = [], POWER_T
+    for i, (text, lvl) in enumerate(HEADER):
         if set(text) == {"="}:
             text = "=" * cols_code
-        dt = 0.004 if text.startswith("=") else 0.014
-        sp = machine(text, t, dt)
+        sp = machine(text, t, HDR_DT[i])
         hdr.append((sp, lvl))
         t = sp.end + 0.05
     tl["header"] = hdr
@@ -420,6 +413,7 @@ def build_timeline(cols_code):
     t0, t1 = SCENE3_T + 0.4, SCENE3_T + 4.1
     tl["icon"] = [(r, c, ch, t0 + (t1 - t0) * i / len(cells)) for i, (r, c, ch) in enumerate(cells)]
     tl["name"] = human(PROFILE, SCENE3_T + NAME_DELAY, rng, 0.09)
+    tl["cta"] = human(CTA_FIM, tl["name"].end + CTA_DELAY, rng, 0.06)
     return tl
 
 
@@ -438,6 +432,9 @@ JOLT_DUR, JOLT_PX = 0.35, 6.0      # tremida horizontal do CRT no FALHOU
 SWEEP_DUR = 0.28         # varredura do feixe nas trocas de bloco e no PASSOU
 SURGE_DUR = 0.9          # pulso de bloom no PASSOU
 
+HDR_DT = (0.030, 0.004, 0.014, 0.040)   # s por caractere em cada linha do cabeçalho
+INTRO_OUT = 0.60         # duração do pull-out da abertura
+CTA_DELAY = 0.9          # pausa entre o nome e a chamada final
 ICON_CW = 13.0
 # ---- Cena 3: o último frame se reorganiza no ícone (momento de transformação) ----
 MORPH_HOLD = 0.35        # tela congelada; tags inversas descarregam, pontilhados apagam
@@ -534,12 +531,14 @@ class Scene:
                 best = (cw, cells, ncol, nrow)
         icw, cells, ncol, nrow = best
         icon_h = nrow * 2 * icw
-        name_cw = 30.0
-        block_h = icon_h + 46 + 2 * name_cw
+        name_cw, cta_cw = 30.0, 19.0
+        block_h = icon_h + 46 + 2 * name_cw + 24 + 2 * cta_cw
         iy = (SAFE_Y0 + SAFE_Y1) / 2 - block_h / 2
         self.g_icon = Grid(self.font_path, icw, W / 2 - ncol * icw / 2, iy)
         name_w = (len(PROFILE) + 2) * name_cw
         self.g_name = Grid(self.font_path, name_cw, W / 2 - name_w / 2, iy + icon_h + 46)
+        cta_w = (len(CTA_FIM) + 2) * cta_cw
+        self.g_cta = Grid(self.font_path, cta_cw, W / 2 - cta_w / 2, iy + icon_h + 46 + 2 * name_cw + 24)
         # 3) liga letras -> células na ordem de leitura (o ícone "lê" como a tela);
         #    se sobrar letra, as excedentes (espalhadas por igual) evaporam no lugar
         n, m = len(real), len(cells)
@@ -586,6 +585,20 @@ class Scene:
         E = CAM_EASE
         I = (1.0, self.VCX, self.VCY)
         fx = dict(jolts=[], sweeps=[], surges=[], zooms=[], arrivals=[])
+        # abertura: perto da série enquanto o gancho é falado, pan até o título, pull-out
+        hdr = self.tl["header"]
+
+        def alvo(i):
+            z = min(CAM_ZMAX, max(1.0, (self.VX1 - self.VX0) / ((len(hdr[i][0].text) + 2) * cw)))
+            return (z, SAFE_X0 + (self.VX1 - self.VX0) / z / 2, self.g_hdr.y(i) + ch / 2)
+        a1, a4 = alvo(0), alvo(len(hdr) - 1)
+        t_pan = hdr[2][0].times[0]
+        t_arr = t_pan + E
+        t_out = max(TEMPOS[0][1] + 0.10, hdr[-1][0].end + 0.60)
+        self.intro = [(POWER_T,) + a1, (t_pan,) + a1, (t_arr,) + a4, (t_out,) + a4,
+                      (t_out + INTRO_OUT, 1.0, self.VCX, self.VCY)]
+        fx["zooms"].append((t_out, -1))
+        self.intro_moving = [(t_pan, t_arr + 0.05), (t_out, t_out + INTRO_OUT + 0.05)]
         for b in self.tl["blocks"]:
             L, foc = b["L"], b["focus"]
             keys, segs = [], []
@@ -628,7 +641,7 @@ class Scene:
                 fx["zooms"].append((b["zin"], +1))
                 fx["zooms"].append((t, -1))
             b["keys"], b["segs"] = keys, segs
-        fx["moving"] = [(self.tl["blocks"][0]["T"], self.tl["blocks"][0]["T"])]
+        fx["moving"] = list(self.intro_moving)
         for b in self.tl["blocks"]:
             K = b["keys"]
             for i in range(len(K) - 1):
@@ -637,8 +650,7 @@ class Scene:
         self.fx = fx
 
     def cam_at(self, t):
-        for b in self.tl["blocks"]:
-            K = b["keys"]
+        for K in [self.intro] + [b["keys"] for b in self.tl["blocks"]]:
             if K and K[0][0] <= t < K[-1][0]:
                 for i in range(len(K) - 1):
                     if K[i][0] <= t < K[i + 1][0]:
@@ -737,7 +749,7 @@ class Scene:
     def draw(self, t, _img=None):
         img = _img if _img is not None else Image.new("L", (W, H), 0)
         d = ImageDraw.Draw(img)
-        if t < 0.42:
+        if t < POWER_T:
             self.power_on(d, t)
             return img
         if t < SCENE3_T:
@@ -763,14 +775,15 @@ class Scene:
 
     def power_on(self, d, t):
         cx, cy = W / 2, (SAFE_Y0 + SAFE_Y1) / 2
-        if t < 0.10:
-            r = 2 + 50 * t
+        # ponto -> linha -> tela, em POWER_T (0,3 s): o gancho não pode esperar
+        if t < 0.07:
+            r = 2 + 70 * t
             d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
-        elif t < 0.22:
-            hw = (t - 0.10) / 0.12 * W / 2
+        elif t < 0.15:
+            hw = (t - 0.07) / 0.08 * W / 2
             d.rectangle([cx - hw, cy - 2, cx + hw, cy + 2], fill=255)
         else:
-            k = (t - 0.22) / 0.20
+            k = (t - 0.15) / (POWER_T - 0.15)
             hh = 3 + k * H / 2
             d.rectangle([0, cy - hh, W, cy + hh], fill=int(70 * (1 - k)))
             d.rectangle([0, cy - 2, W, cy + 2], fill=int(255 * (1 - k)))
@@ -879,10 +892,10 @@ class Scene:
 
     def draw_log(self, d, t):
         g = self.g_log
-        t_on = 0.45
-        n_d = int(min(1.0, max(0.0, (t - t_on) / 0.25)) * self.cols)
+        t_on = POWER_T
+        n_d = int(min(1.0, max(0.0, (t - t_on) / 0.12)) * self.cols)
         self.txt(d, g, g.x(0), g.y(0), "-" * n_d, DIM)
-        if t < t_on + 0.25:
+        if t < t_on + 0.12:
             return
         self.inverse(d, g, g.x(0), g.y(1), "[ LOG ]", 1.0)
         self.txt(d, g, g.x(8), g.y(1), ">", BRIGHT)
@@ -940,12 +953,20 @@ class Scene:
                 self.txt(d, gi, x1, y1, ch, lvl)
         gn = self.g_name
         sp = self.tl["name"]
+        cta = self.tl["cta"]
         if t >= sp.times[0] - 0.4:
             s = sp.text[:sp.n(t)]
             self.txt(d, gn, gn.x(0), gn.y(0), s, BRIGHT)
             typing = sp.times[0] <= t < sp.end + 0.05
-            if typing or blink(t - sp.end):
+            if t < cta.times[0] and (typing or blink(t - sp.end)):
                 self.cursor(d, gn, gn.x(len(s) + (1 if len(s) == len(sp.text) else 0)), gn.y(0))
+        # chamada final, digitada à mão embaixo do nome; o cursor passa para ela
+        if t >= cta.times[0]:
+            gc = self.g_cta
+            s = cta.text[:cta.n(t)]
+            self.txt(d, gc, gc.x(0), gc.y(0), s, NORM)
+            if cta.times[0] <= t < cta.end + 0.05 or blink(t - cta.end):
+                self.cursor(d, gc, gc.x(len(s) + (1 if len(s) == len(cta.text) else 0)), gc.y(0), NORM)
 
 # =============================================================================
 # 5. PÓS-PROCESSAMENTO CRT P3 (luminância -> cor do fósforo)
@@ -1086,9 +1107,12 @@ def render_segment(args):
     return path
 
 
-def render_stills(font_path, times, outdir="."):
+def render_stills(font_path, times, outdir=None):
+    outdir = outdir or os.path.join(SAIDA, "stills")
+    os.makedirs(outdir, exist_ok=True)
     scene = Scene(font_path)
     crt = CRT(scene.fx)
+    thumbs = []
     for t in times:
         fi = int(round(t * FPS))
         crt.prev = None
@@ -1097,6 +1121,22 @@ def render_stills(font_path, times, outdir="."):
         out = os.path.join(outdir, f"still_{t:05.2f}s.png")
         Image.fromarray(rgb).save(out)
         print("  ", out)
+        thumbs.append((t, Image.fromarray(rgb).resize((W // 4, H // 4), Image.LANCZOS)))
+    # folha de conferência: todos os stills numa imagem só, com o tempo de cada um
+    if len(thumbs) > 1:
+        cols = min(6, len(thumbs))
+        rows = math.ceil(len(thumbs) / cols)
+        tw, th = W // 4, H // 4
+        sheet = Image.new("RGB", (cols * tw, rows * (th + 26)), (20, 12, 4))
+        d = ImageDraw.Draw(sheet)
+        lab = ImageFont.truetype(font_path, 22)
+        for k, (t, im) in enumerate(thumbs):
+            x, y = (k % cols) * tw, (k // cols) * (th + 26)
+            sheet.paste(im, (x, y + 26))
+            d.text((x + 8, y + 2), f"{t:.2f}s", font=lab, fill=(255, 216, 102))
+        out = os.path.join(SAIDA, "folha_conferencia.png")
+        sheet.save(out)
+        print("   folha:", out)
 
 
 # =============================================================================
@@ -1403,9 +1443,10 @@ def build_audio(scene, path, target_lufs=-21.0):
             ticks(c.times, 0.024, 0.05, c.text)
 
     # --- pulso de contagem: "pausa e escolhe"
+    c_end = tl["count"][1]
     for k in range(14):
-        t = 9.5 + k * 0.5
-        if t >= 15.9:
+        t = c_end - 6.5 + k * 0.5
+        if t >= c_end - 0.1:
             break
         nn = int(0.12 * SR)
         s = signal.sosfilt(lp(700), polyblep_square(np.full(nn, 110.0))) * env(nn, 0.002, 0.04)
@@ -1501,6 +1542,8 @@ def build_audio(scene, path, target_lufs=-21.0):
             last = ta
     for t in tl["name"].times:
         endm.add(t, fo.key(), 0.13)
+    for i, t in enumerate(tl["cta"].times):
+        endm.add(t, fo.key(), 0.10 if tl["cta"].text[i] != " " else 0.06)
     endm.dry += room * (tt >= SCENE3_T + 0.3)
     # sopro de ruído com filtro subindo durante o voo das letras
     ma, mb = tl["morph"]
@@ -1586,21 +1629,266 @@ def mix_voice(bed, voice, path, voice_lufs=-16.0, master_lufs=-14.0, duck_db=-8.
 
 
 # =============================================================================
-# 8. MAIN
+# 8. TESTE DAS OPÇÕES E CHECAGEM DA SAFE ZONE
+# =============================================================================
+def testar(n_aleatorios=5000):
+    """Monta as 4 funções a partir do código mostrado na tela e roda contra a referência
+    do conteúdo. Só a correta pode passar em tudo; cada incorreta precisa falhar
+    exatamente no `cmd` mostrado, com a saída de `res`."""
+    import ast
+    import copy
+    import random
+    ns = {}
+    for L in LETTERS:
+        src = f"def opcao_{L.lower()}({_C['ASSINATURA']}):\n" + "\n".join("    " + s for s in OPTIONS[L]["code"])
+        exec(compile(src, f"<opção {L}>", "exec"), ns)
+    ref, gerar, confere = _C["referencia"], _C["gerar_caso"], _C.get("confere")
+    rng = random.Random(42)
+    casos = [tuple(c) for c in _C.get("CASOS_FIXOS", [])] + [tuple(gerar(rng)) for _ in range(n_aleatorios)]
+
+    def roda(f, caso):
+        try:
+            return True, f(*copy.deepcopy(caso))
+        except Exception as e:
+            return False, f"{type(e).__name__}: {e}"
+
+    def passa(r, caso):
+        ok, val = r
+        if not ok:
+            return False
+        return confere(val, caso) if confere else val == ref(*copy.deepcopy(caso))
+
+    tudo_ok = True
+    for L in LETTERS:
+        o, f = OPTIONS[L], ns[f"opcao_{L.lower()}"]
+        falhas = sum(not passa(roda(f, c), c) for c in casos)
+        linha = f"  {L} ({'correta' if o['ok'] else 'incorreta'}): {falhas}/{len(casos)} falhas"
+        if o["ok"]:
+            if falhas:
+                tudo_ok = False
+                linha += "   <-- ERRO: a correta falhou"
+        else:
+            call = ast.parse(o["cmd"], mode="eval").body
+            caso = tuple(ast.literal_eval(a) for a in call.args)
+            r = roda(f, caso)
+            mostrado = "-> " + (repr(r[1]) if r[0] else r[1])
+            esperado = repr(ref(*copy.deepcopy(caso)))
+            cmd_ok = call.func.id == f"opcao_{L.lower()}"
+            falha_ok = not passa(r, caso)
+            res_ok = o["res"].startswith(mostrado) and o["res"].rstrip().endswith(esperado)
+            linha += f"   {o['cmd']} {mostrado}  esperado {esperado}"
+            if not (falhas and cmd_ok and falha_ok and res_ok):
+                tudo_ok = False
+                linha += f"   <-- ERRO (res na tela: {o['res']!r})"
+        print(linha)
+    print("TESTE OK: só a correta passa e cada incorreta falha no input mostrado." if tudo_ok else "TESTE FALHOU.")
+    return tudo_ok
+
+
+def checar_safe_zone(font_path, passo=4):
+    """Nenhum pixel aceso fora de X 50..910 x Y 220..1590, inclusive na transformação final.
+    O power-on (ponto -> linha -> tela, até POWER_T) é a física do tubo e fica de fora."""
+    scene = Scene(font_path)
+    fora = np.ones((H, W), bool)
+    fora[SAFE_Y0:SAFE_Y1, SAFE_X0:SAFE_X1] = False
+    ruins = []
+    frames = list(range(int(math.ceil(POWER_T * FPS)), NFR, passo)) + [NFR - 1]
+    for fi in frames:
+        a = np.asarray(scene.draw(fi / FPS))
+        n = int(np.count_nonzero((a > 8) & fora))
+        if n:
+            ruins.append((fi / FPS, n))
+    if ruins:
+        print(f"SAFE ZONE: {len(ruins)} frames com pixels fora. Primeiros:",
+              ", ".join(f"{t:.2f}s ({n}px)" for t, n in ruins[:12]))
+        return False
+    print(f"SAFE ZONE OK: 0 pixels fora em {len(frames)} frames (passo {passo}).")
+    return True
+
+
+# =============================================================================
+# 9. EXTRAS: capa, post.txt e roteiro do AI Studio
+# =============================================================================
+def _wrap(text, n):
+    lines, cur = [], ""
+    for w in text.split():
+        if cur and len(cur) + 1 + len(w) > n:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = (cur + " " + w) if cur else w
+    return lines + [cur]
+
+
+def render_capa(font_path, out):
+    """Capa 1080x1920 no estilo CRT. O miolo fica dentro do recorte 3:4 que a grade do
+    perfil mostra (y ~240..1680) e longe das bordas."""
+    img = Image.new("L", (W, H), 0)
+    d = ImageDraw.Draw(img)
+    grids = {}
+
+    def g_(cw):
+        if cw not in grids:
+            grids[cw] = Grid(font_path, cw, 0, 0)
+        return grids[cw]
+
+    def texto(cw, x, y, s, lvl):
+        g = g_(cw)
+        d.text((x, y + g.dy), s, font=g.font, fill=int(round(min(lvl, 1.0) * 255)))
+
+    titulo = _wrap(META["titulo"], 14)
+    chamada = _C.get("CAPA_CHAMADA", "> COMENTA A LETRA")
+    alturas = [92, 56, len(titulo) * 120, 64, 4 * 60, 64, 60, 110, 52]
+    y = H / 2 - sum(alturas) / 2
+    # 1) a série numerada em vídeo inverso
+    cw = 46.0
+    tag = f"[ {SERIE_TAG} ]"
+    x = W / 2 - len(tag) * cw / 2
+    d.rectangle([x, y + 1, x + len(tag) * cw - 1, y + 2 * cw - 2], fill=int(INV * 255))
+    texto(cw, x, y, tag.replace("[", " ").replace("]", " "), 0)
+    y += alturas[0] + alturas[1]
+    # 2) o título, grande
+    for ln in titulo:
+        texto(60.0, W / 2 - len(ln) * 30.0, y, ln, BRIGHT)
+        y += 120
+    y += alturas[3]
+    # 3) as 4 opções em aberto
+    cw = 24.0
+    for L in LETTERS:
+        s = title_line(L, "[ ? ]", 30)
+        x = W / 2 - len(s) * cw / 2
+        texto(cw, x, y, s[:8], NORM)
+        texto(cw, x + 8 * cw, y, s[8:-5], DIM)
+        texto(cw, x + (len(s) - 5) * cw, y, s[-5:], BRIGHT)
+        y += 60
+    y += alturas[5]
+    # 4) a chamada, com o cursor
+    cw = 30.0
+    x = W / 2 - (len(chamada) + 2) * cw / 2
+    texto(cw, x, y, chamada, BRIGHT)
+    cx = x + (len(chamada) + 1) * cw
+    d.rectangle([cx + 1, y + 2 * cw * 0.14, cx + cw - 2, y + 2 * cw * 0.86], fill=255)
+    y += alturas[6] + alturas[7]
+    # 5) o perfil
+    texto(26.0, W / 2 - len(PROFILE) * 13.0, y, PROFILE, NORM)
+    rgb = CRT().process(img, 0)
+    Image.fromarray(rgb).save(out)
+    print("  capa:", out)
+
+
+def escrever_post(out):
+    fonte = META.get("fonte", "")
+    gancho = FALAS[0][2]
+    tags = ["#python", "#pythoniniciante", "#errocomumpython", "#entrevistadeprogramacao",
+            "#programacao", "#aprenderprogramacao", "#codigo", "#dev"]
+    if "leetcode" in fonte.lower():
+        tags.append("#leetcode")
+    tags += [t for t in _C.get("POST_TAGS", []) if t not in tags]
+    corpo = _C.get("POST_TEXTO") or (
+        f"{gancho}\n\n"
+        f"{SERIE_TAG}: {META['titulo'].capitalize()}\nSó uma das 4 opções funciona. Comenta A, B, C ou D 👇\n\n"
+        "Erro comum em Python que cai em entrevista de programação. "
+        "Se você é Python iniciante, salva pra treinar.")
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(corpo.strip() + "\n\n" + " ".join(tags) + "\n")
+    print("  post:", out)
+
+
+DIRECAO_VOZ = """\
+Voz feminina em português do Brasil: jovem, confiante e técnica, com ritmo ágil e natural, sem soar robótica.
+Termos de programação em inglês (nomes de funções, None, return, if, set, dict, get...) são pronunciados em inglês.
+Leia os números exatamente como estão escritos (já estão por extenso).
+Reticências são uma pausa curta. Linha em branco é uma respiração entre blocos.
+A primeira frase é um gancho: diga com intriga, como quem conta um segredo.
+Nas opções erradas, use o tom de quem pegou a pegadinha. O "Passou!" final sai com energia."""
+
+
+def escrever_roteiro(out):
+    blocos = [[fl for k, _, fl in FALAS if k == "abertura"]] + [[fl for k, _, fl in FALAS if k == L] for L in ORDEM]
+    palavras = sum(len(fl.split()) for _, _, fl in FALAS)
+    fala_total = sum(b - a for a, b in TEMPOS)
+    L_ = []
+    L_.append(f"ROTEIRO GOOGLE AI STUDIO :: {ID} :: {SERIE_TAG} :: {META['titulo']}")
+    L_.append("=" * 78)
+    L_.append("")
+    L_.append("COMO GERAR")
+    L_.append("  1. AI Studio > Generate speech, modo single speaker, voz Aoede.")
+    L_.append("  2. Cole o bloco 1 em 'System instructions' (ou no campo de estilo) e o bloco 2 no texto.")
+    L_.append("  3. Baixe o WAV direto do AI Studio (sem gravar a tela) e salve como:")
+    L_.append(f"       entrada/{ID}.wav")
+    L_.append("")
+    L_.append("1. SYSTEM INSTRUCTIONS / DIREÇÃO DE VOZ")
+    L_.append("-" * 78)
+    L_.append(DIRECAO_VOZ)
+    L_.append("")
+    L_.append("2. TEXTO PARA GERAR O ÁUDIO")
+    L_.append("-" * 78)
+    L_.append("\n\n".join("\n".join(b) for b in blocos))
+    L_.append("")
+    L_.append(f"({palavras} palavras, ~{fala_total:.0f} s de fala)")
+    L_.append("")
+    L_.append("3. TABELA DE SINCRONIA" + ("  (ESTIMADA: refeita quando o WAV chegar)" if ESTIMADO else ""))
+    L_.append("-" * 78)
+    ev = []
+    for i, (k, lg, fl) in enumerate(FALAS):
+        a, b = TEMPOS[i]
+        quem = "abertura" if k == "abertura" else f"opção {k}"
+        ev.append((a, f"{a:6.2f}-{b:6.2f}  {quem:9s}  {lg}"))
+    c0 = [s[0] for s in SUBS if "PAUSA" in s[2]][0]
+    ev.append((c0 + 1e-3, f"{c0:6.2f}         tela       contagem regressiva até {RESOLVE[0][1]:.2f} s"))
+    for L, T in RESOLVE:
+        o = OPTIONS[L]
+        ev.append((T, f"{T:6.2f}         tela       bloco da opção {L}: varredura + zoom no trecho"))
+        ev.append((o["res_t"], f"{o['res_t']:6.2f}         tela       {'[ PASSOU ]' if o['ok'] else '[ FALHOU ]'}  {o['res']}"))
+    ev.append((SCENE3_T, f"{SCENE3_T:6.2f}         tela       Cena 3: as letras viram o ícone (sem voz)"))
+    ev.append((DUR, f"{DUR:6.2f}         fim"))
+    L_ += [s for _, s in sorted(ev)]
+    with open(out, "w", encoding="utf-8") as f:
+        f.write("\n".join(L_) + "\n")
+    print("  roteiro:", out)
+
+
+def escrever_extras(font_path):
+    os.makedirs(SAIDA, exist_ok=True)
+    escrever_roteiro(os.path.join(SAIDA, "roteiro_google_ai_studio.txt"))
+    escrever_post(os.path.join(SAIDA, "post.txt"))
+    render_capa(font_path, os.path.join(SAIDA, "capa.png"))
+
+
+# =============================================================================
+# 10. MAIN
 # =============================================================================
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description="Motor de vídeo do crt_code")
+    ap.add_argument("conteudo", help="conteudos/<id>.py")
     ap.add_argument("--workers", type=int, default=max(1, min(8, (os.cpu_count() or 2))))
     ap.add_argument("--stills", type=str, default="", help="tempos (s) separados por vírgula para salvar PNGs")
-    ap.add_argument("--out", type=str, default=OUT_FILE)
+    ap.add_argument("--testar", action="store_true", help="testa as 4 opções contra a referência")
+    ap.add_argument("--extras", action="store_true", help="só roteiro, post.txt e capa")
+    ap.add_argument("--checar", action="store_true", help="safe zone em todos os frames")
     ap.add_argument("--narracao", type=str, default=NARRACAO_PADRAO,
-                    help="WAV da narração; se existir, gera também video_desafio_com_narracao.mp4")
+                    help="WAV da narração; com NARRACAO no conteúdo, gera também video_com_narracao.mp4")
+    ap.add_argument("--forcar", action="store_true", help="renderiza mesmo fora de 65 a 70 s")
     args = ap.parse_args()
 
+    print(f"{ID} :: {SERIE_TAG} :: {DUR:.2f} s (Cena 3 em {SCENE3_T:.2f} s; tempos "
+          f"{'ESTIMADOS pelo roteiro' if ESTIMADO else 'da narração'})")
+    if args.testar:
+        sys.exit(0 if testar() else 1)
+    if DURACAO_ERRO:
+        print("ERRO de duração:", DURACAO_ERRO)
+        if not (args.forcar or args.extras):
+            sys.exit(1)
+    os.makedirs(SAIDA, exist_ok=True)
     font_path = find_font()
+    if args.extras:
+        escrever_extras(font_path)
+        return
     if args.stills:
         render_stills(font_path, [float(x) for x in args.stills.split(",")])
         return
+    if args.checar:
+        sys.exit(0 if checar_safe_zone(font_path) else 1)
 
     ff = ffmpeg_exe()
     tmp = tempfile.mkdtemp(prefix="crt_")
@@ -1609,7 +1897,7 @@ def main():
         wav = os.path.join(tmp, "trilha.wav")
         bed = build_audio(Scene(font_path), wav)
         wav_voz = None
-        if args.narracao and os.path.exists(args.narracao):
+        if NARRACAO and args.narracao and os.path.exists(args.narracao):
             print("Mixando a narração:", args.narracao)
             wav_voz = os.path.join(tmp, "trilha_voz.wav")
             mix_voice(bed, load_narration(args.narracao), wav_voz)
@@ -1634,17 +1922,18 @@ def main():
             for j in jobs:
                 f.write("file '" + j[3].replace("\\", "/") + "'\n")
         print("Juntando vídeo e áudio ...")
-        saidas = [(wav, args.out)]
+        saidas = [(wav, os.path.join(SAIDA, "video_sem_narracao.mp4"))]
         if wav_voz:
-            saidas.append((wav_voz, "video_desafio_com_narracao.mp4"))
+            saidas.append((wav_voz, os.path.join(SAIDA, "video_com_narracao.mp4")))
         for audio, out in saidas:
             subprocess.run([ff, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst,
                             "-i", audio, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
-                            "-c:a", "aac", "-b:a", "192k", "-ar", str(SR), "-t", str(DUR),
+                            "-c:a", "aac", "-b:a", "192k", "-ar", str(SR), "-t", f"{DUR:.3f}",
                             "-movflags", "+faststart", out], check=True)
-            print("Pronto:", os.path.abspath(out))
+            print("Pronto:", out)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+    escrever_extras(font_path)
 
 
 if __name__ == "__main__":

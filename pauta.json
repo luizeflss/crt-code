@@ -3,12 +3,12 @@
     "versao": 1,
     "atualizado_em": "2026-11-14",
     "series": {
-      "quiz": { "rotulo": "QUIZ", "proximo_numero": 1 },
+      "quiz": { "rotulo": "QUIZ", "proximo_numero": 2 },
       "bug_hunt": { "rotulo": "BUG", "proximo_numero": 1 },
       "saida_misteriosa": { "rotulo": "SAÍDA", "proximo_numero": 1 },
       "antes_depois": { "rotulo": "TURBO", "proximo_numero": 1 }
     },
-    "letras_corretas_usadas": ["B", "C", "A", "D", "C"],
+    "letras_corretas_usadas": ["B", "C", "A", "D", "C", "A"],
     "ja_produzidos_formato_antigo": [
       { "fonte": "LeetCode 242 - Valid Anagram", "formato": "quiz", "letra_correta": "C", "duracao_s": 60 }
     ],
@@ -30,7 +30,7 @@
       "fonte": { "tipo": "leetcode", "numero": 1, "nome": "Two Sum" },
       "dificuldade": "facil",
       "ideia": "Dict de complementos. Pegadinhas: inserir antes de procurar ([3,2,4], 6 -> [0,0]); range(len-1) no laço interno; devolver valores em vez de índices.",
-      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+      "letra_correta": "A", "numero": 1, "status": "produzido", "produzido_em": "2026-11-14", "postado_em": null
     },
     {
       "id": "quiz-valid-parentheses",

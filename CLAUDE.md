@@ -43,8 +43,9 @@ O `docs/model.md` (Prompt Mestre v3) ainda descreve vídeos de 60,0 s com "LEETC
 ```
 CLAUDE.md                        # este arquivo
 .claude/skills/<nome>/SKILL.md   # skills do projeto (passo 3 em diante)
-engine/gerar_video_crt.py        # motor (v3 + correções do LC242)
+engine/gerar_video_crt.py        # motor (genérico; lê o conteúdo de conteudos/<id>.py)
 engine/VT323-Regular.ttf         # fonte (OFL)
+conteudos/<id>.py                # conteúdo de cada vídeo (versionado; refaz o vídeo a qualquer hora)
 pauta.json                       # banco de desafios + status
 docs/STYLE.md                    # estética CRT (referência visual e sonora)
 docs/model.md                    # Prompt Mestre v3 (layout, cenas, checagens)
@@ -61,13 +62,53 @@ requirements.txt
   python -m venv .venv
   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
   ```
-- Uso, a partir da raiz do repositório:
+- Uso, a partir da raiz do repositório (`C` = `conteudos\<id>.py`):
   ```
-  .\.venv\Scripts\python.exe engine\gerar_video_crt.py --stills 20,59      # PNGs de conferência
-  .\.venv\Scripts\python.exe engine\gerar_video_crt.py --workers 8         # render completo
+  .\.venv\Scripts\python.exe engine\gerar_video_crt.py C --testar           # 4 opções x referência
+  .\.venv\Scripts\python.exe engine\gerar_video_crt.py C --extras           # roteiro, post.txt, capa
+  .\.venv\Scripts\python.exe engine\gerar_video_crt.py C --stills 1,14,21   # stills + folha_conferencia.png
+  .\.venv\Scripts\python.exe engine\gerar_video_crt.py C --checar           # safe zone em todos os frames
+  .\.venv\Scripts\python.exe engine\gerar_video_crt.py C --workers 8        # vídeo completo + extras
   ```
-- No render completo, use `--workers 8` (núcleos físicos). Um still leva ~30 s, porque aquece o afterglow.
+- Tudo sai em `saida/<id>/`:
+  - `video_sem_narracao.mp4` e `video_com_narracao.mp4`;
+  - `capa.png`, `post.txt` e `roteiro_google_ai_studio.txt`;
+  - `stills/` e `folha_conferencia.png`.
+- No render completo, use `--workers 8` (núcleos físicos). Cada still aquece o afterglow com 45 frames antes de salvar.
 - O motor procura a fonte ao lado do script (`engine/`).
+
+## Arquivo de conteúdo (`conteudos/<id>.py`)
+O motor é genérico. Fazer um vídeo novo = escrever um arquivo destes (modelo: `conteudos/quiz-two-sum.py`).
+
+Campos:
+- `META`: `id`, `formato`, `serie`, `numero`, `titulo`, `dificuldade` e `fonte`.
+  - O cabeçalho vira `QUIZ #01 :: FÁCIL :: PYTHON` / régua / `EXEMPLO` / `titulo`.
+- `EXEMPLO`: a linha 3 do cabeçalho (≤ ~44 caracteres).
+- `OPTIONS`: 4 opções com `code`, `ok`, `mark`, `focus`, `trace`, `cmd` e `res`.
+  - O motor dá erro se um `focus` não estiver na linha.
+- `ORDEM`: as 3 incorretas e a correta por último.
+- `ABERTURA`: as falas `(legenda do LOG, texto falado)`.
+  - A 1ª fala é o **gancho**, no segundo 0,3.
+  - A última fala tem `PAUSA` e o pedido de comentário.
+- `RESOLUCAO[L]`: 2 falas por opção. A 1ª é o bug, durante o zoom; a 2ª é o teste e termina no resultado.
+- Teste (`--testar`):
+  - `ASSINATURA`, `referencia`, `gerar_caso(rng)`, `confere(saida, caso)` e `CASOS_FIXOS`;
+  - as funções são montadas a partir do **código mostrado na tela**.
+- Depois que o WAV chega, entram também:
+  - `TEMPOS`: `(início, fim)` de cada fala no vídeo;
+  - `NARRACAO`: trechos do WAV → vídeo;
+  - `RES_T` (opcional): o instante exato do resultado.
+
+**Os tempos são derivados das falas.** `SUBS`, `RESOLVE`, `res_t`, `SCENE3_T` e a duração não são escritos à mão.
+- Sem `TEMPOS`, o motor estima o tempo de cada fala a 0,345 s por palavra, mais as pausas.
+- A duração é `SCENE3_T + 7,5 s`, com mínimo de 65,5 s. O motor dá erro se sair de 65 a 70 s; nesse caso, ajuste o texto.
+- Mire em ~140 a 150 palavras.
+- As legendas do LOG têm no máximo 2 linhas de `colunas − 10` caracteres. O motor dá erro se passar.
+
+Abertura e fim:
+- O CRT liga em 0,3 s.
+- A câmera abre perto da série, faz pan até o título (digitado devagar) e dá pull-out quando o gancho termina.
+- No fim, depois de `crt_code`, aparece digitado `> SEGUE PRO <SÉRIE> #<n+1>`.
 
 ## Pauta (`pauta.json`)
 - `meta`: as séries e seus próximos números, as letras corretas já usadas e as regras de escolha.
@@ -118,13 +159,13 @@ requirements.txt
 ## Estado da construção (`docs/PASSAGEM_DE_BASTAO.md`, seção 5)
 - [x] 0. Dependências + render de teste no Windows
 - [x] 1. Estrutura do repositório, `CLAUDE.md`, `pauta.json`
-- [ ] 2. Motor:
+- [x] 2. Motor:
   - 65 a 70 s;
   - gancho;
   - título por série;
   - capa automática;
   - `post.txt`;
-  - testar com 1 quiz.
+  - testado com 1 quiz (`quiz-two-sum`, QUIZ #01).
 - [ ] 3. Skills `crt-nucleo`, `crt-quiz`, `crt-narracao`, `crt-pauta`
 - [ ] 4. Bug hunt, depois a saída misteriosa, depois o antes e depois (um formato por vez, cada um com motor, skill e 1 vídeo de teste)
 
