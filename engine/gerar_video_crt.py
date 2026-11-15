@@ -162,7 +162,7 @@ elif DUR - SCENE3_T > END_MAX:
 
 # Narração: trechos do WAV (início, fim no arquivo) -> início no vídeo
 NARRACAO = _C.get("NARRACAO", [])
-NARRACAO_PADRAO = os.path.join(RAIZ, "entrada", ID + ".wav")
+NARRACAO_PADRAO = os.path.join(RAIZ, _C.get("NARRACAO_ARQUIVO", os.path.join("entrada", ID + ".wav")))
 SAIDA = os.path.join(RAIZ, "saida", ID)
 CTA_FIM = _C.get("CTA_FIM", f"> SEGUE PRO {META['serie']} #{META['numero'] + 1:02d}")
 
@@ -1107,11 +1107,29 @@ def render_segment(args):
     return path
 
 
+def stills_auto(scene):
+    """Os frames da conferência padrão: abertura, contagem, meio de cada zoom, trace,
+    logo após cada FALHOU/PASSOU, a transformação e o final."""
+    tl = scene.tl
+    ts = [1.0, tl["header"][-1][0].end - 0.05, sum(tl["count"]) / 2]
+    for b in tl["blocks"]:
+        ts += [(a + e) / 2 for (a, e, *_) in b["segs"]]
+        if b["tr_t"]:
+            ts.append(min(b["res_t"] - 0.1, b["tr_t"][-1] + 0.15))
+        ts.append(b["res_t"] + (0.25 if b["ok"] else 0.08))
+    ts += [SCENE3_T + 0.25, SCENE3_T + 1.2, SCENE3_T + 2.2, FLIP_T0 + FLIP_DUR / 2,
+           scene.tl["name"].end + 0.2, DUR - 0.3]
+    return [round(t, 2) for t in ts]
+
+
 def render_stills(font_path, times, outdir=None):
     outdir = outdir or os.path.join(SAIDA, "stills")
     os.makedirs(outdir, exist_ok=True)
     scene = Scene(font_path)
     crt = CRT(scene.fx)
+    if times == "auto":
+        times = stills_auto(scene)
+        print("stills automáticos:", ", ".join(f"{t:.2f}" for t in times))
     thumbs = []
     for t in times:
         fi = int(round(t * FPS))
@@ -1885,7 +1903,7 @@ def main():
         escrever_extras(font_path)
         return
     if args.stills:
-        render_stills(font_path, [float(x) for x in args.stills.split(",")])
+        render_stills(font_path, "auto" if args.stills == "auto" else [float(x) for x in args.stills.split(",")])
         return
     if args.checar:
         sys.exit(0 if checar_safe_zone(font_path) else 1)

@@ -111,6 +111,9 @@ RESOLUCAO = {
            "Uma passada só, com dicionário: O de N. Passou!")],
 }
 
+# Resultado com mais de 1 palavra: o FALHOU cai no começo dele ("zero, zero").
+RES_PALAVRAS = {"B": 2}
+
 # ---- teste de verdade (--testar) -----------------------------------------
 ASSINATURA = "nums, target"
 

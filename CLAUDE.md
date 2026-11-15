@@ -42,8 +42,10 @@ O `docs/model.md` (Prompt Mestre v3) ainda descreve vídeos de 60,0 s com "LEETC
 ## Estrutura do repositório
 ```
 CLAUDE.md                        # este arquivo
-.claude/skills/<nome>/SKILL.md   # skills do projeto (passo 3 em diante)
+.claude/skills/<nome>/SKILL.md   # skills: crt-nucleo, crt-quiz, crt-narracao, crt-pauta
 engine/gerar_video_crt.py        # motor (genérico; lê o conteúdo de conteudos/<id>.py)
+engine/encaixar_narracao.py      # WAV do AI Studio -> TEMPOS/NARRACAO no conteúdo
+engine/pauta.py                  # lê/atualiza o pauta.json (proximo, iniciar, produzido, postado)
 engine/VT323-Regular.ttf         # fonte (OFL)
 conteudos/<id>.py                # conteúdo de cada vídeo (versionado; refaz o vídeo a qualquer hora)
 pauta.json                       # banco de desafios + status
@@ -66,7 +68,8 @@ requirements.txt
   ```
   .\.venv\Scripts\python.exe engine\gerar_video_crt.py C --testar           # 4 opções x referência
   .\.venv\Scripts\python.exe engine\gerar_video_crt.py C --extras           # roteiro, post.txt, capa
-  .\.venv\Scripts\python.exe engine\gerar_video_crt.py C --stills 1,14,21   # stills + folha_conferencia.png
+  .\.venv\Scripts\python.exe engine\gerar_video_crt.py C --stills auto      # stills padrão + folha_conferencia.png
+  .\.venv\Scripts\python.exe engine\encaixar_narracao.py C                  # encaixa entrada\<id>.wav
   .\.venv\Scripts\python.exe engine\gerar_video_crt.py C --checar           # safe zone em todos os frames
   .\.venv\Scripts\python.exe engine\gerar_video_crt.py C --workers 8        # vídeo completo + extras
   ```
@@ -117,12 +120,14 @@ Abertura e fim:
   - `formato`: `quiz` | `bug_hunt` | `saida_misteriosa` | `antes_depois`;
   - `tema_serie` (pode ser `null`), `titulo` (sem número), `gancho`, `fonte`, `dificuldade`, `ideia`;
   - `letra_correta` e `numero`: preenchidos na produção;
-  - `status`: `pendente` → `produzido` → `postado`, com as datas `produzido_em` e `postado_em`.
-- "Faz o próximo quiz" = o primeiro `pendente` daquele formato.
-  - Na produção, atribua o `numero` da série e incremente `meta.series`.
-  - Escolha uma `letra_correta` diferente das últimas (ver `meta.letras_corretas_usadas`) e registre-a.
-  - Marque `produzido`, com a data, e faça commit.
-- Quando o usuário avisar que postou, marque `postado` e faça commit.
+  - `status`: `pendente` → `em_producao` → `produzido` → `postado`, com as datas `produzido_em` e `postado_em`.
+- **Sempre altere a pauta pelo `engine/pauta.py`** (skill `crt-pauta`):
+  - `proximo <formato>`;
+  - `iniciar <id>`: reserva o número e a letra, diferente das 2 últimas;
+  - `produzido <id>`;
+  - `postado <id>`.
+
+  Faça commit a cada mudança de status.
 
 ## Fluxo de produção (alvo)
 1. O usuário pede: "faz o próximo quiz" (ou bug hunt, saída misteriosa, antes e depois).
@@ -166,7 +171,7 @@ Abertura e fim:
   - capa automática;
   - `post.txt`;
   - testado com 1 quiz (`quiz-two-sum`, QUIZ #01).
-- [ ] 3. Skills `crt-nucleo`, `crt-quiz`, `crt-narracao`, `crt-pauta`
+- [x] 3. Skills `crt-nucleo`, `crt-quiz`, `crt-narracao`, `crt-pauta`, mais `encaixar_narracao.py` e `pauta.py`. O encaixe foi validado com WAV sintético; o 1º WAV real ainda não chegou.
 - [ ] 4. Bug hunt, depois a saída misteriosa, depois o antes e depois (um formato por vez, cada um com motor, skill e 1 vídeo de teste)
 
 Mostre o resultado de cada passo ao usuário antes de seguir para o próximo.
