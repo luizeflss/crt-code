@@ -146,8 +146,11 @@ def montar(g, falas_wav, gap_mult=1.0, cont_min=4.0, bloco=0.60):
             else:
                 t = pb + bloco
         tempos.append((round(t, 3), round(t + (b - a), 3)))
-    # como no motor: a Cena 3 espera 0,9 s depois do resultado final (~RES_LEAD antes do fim)
-    s3 = tempos[-1][1] + max(0.25, 0.9 - g.RES_LEAD)
+    # como no motor: a Cena 3 vem 0,25 s depois da última fala e 0,9 s depois do resultado
+    # final (~RES_LEAD antes do fim da fala dele). Na saída misteriosa e no TURBO, a última
+    # fala é a lição, que vem DEPOIS do resultado: aí vale só o 0,25 s.
+    k_fin = g.RES_FALAS[g.FINAL_RES]
+    s3 = max(tempos[-1][1] + 0.25, tempos[k_fin][1] - g.RES_LEAD + 0.9)
     return tempos, s3
 
 
