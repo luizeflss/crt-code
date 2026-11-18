@@ -205,10 +205,10 @@ Abertura e fim:
 | `bug-running-sum` (BUG #01) | bug hunt | — | 65,5 s | sim | postado |
 | `saida-grade-copiada` (SAÍDA #01) | saída misteriosa | B | 65,5 s | sim | postado |
 | `turbo-in-lista-vs-set` (TURBO #01) | antes e depois | D | 65,5 s | sim | postado |
-| `quiz-valid-parentheses` (QUIZ #02) | quiz | C | 67,8 s | sim | produzido |
-| `bug-default-mutavel` (BUG #02) | bug hunt | — | 67,5 s | sim | produzido |
-| `saida-lambda-no-loop` (SAÍDA #02) | saída misteriosa | A | 65,5 s | sim | produzido |
-| `turbo-fib-cache` (TURBO #02) | antes e depois | B | 67,3 s | sim | produzido |
+| `quiz-valid-parentheses` (QUIZ #02) | quiz | C | 67,8 s | sim | postado |
+| `bug-default-mutavel` (BUG #02) | bug hunt | — | 67,5 s | sim | postado |
+| `saida-lambda-no-loop` (SAÍDA #02) | saída misteriosa | A | 65,5 s | sim | postado |
+| `turbo-fib-cache` (TURBO #02) | antes e depois | B | 67,3 s | sim | postado |
 
 Notas do lote 2 (2026-11-15):
 - QUIZ #02 usa 7 linhas por opção (o dicionário `par` não cabia junto da pilha em 6). A fonte fica um pouco menor; a folha ficou legível.

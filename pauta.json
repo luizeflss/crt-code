@@ -1,7 +1,7 @@
 {
   "meta": {
     "versao": 1,
-    "atualizado_em": "2026-11-15",
+    "atualizado_em": "2026-11-17",
     "series": {
       "quiz": { "rotulo": "QUIZ", "proximo_numero": 3 },
       "bug_hunt": { "rotulo": "BUG", "proximo_numero": 3 },
@@ -41,7 +41,7 @@
       "fonte": { "tipo": "leetcode", "numero": 20, "nome": "Valid Parentheses" },
       "dificuldade": "facil",
       "ideia": "Pilha. Pegadinhas: esquecer 'return not pilha' ('((' -> True); pop sem checar vazio (')' -> IndexError); contar em vez de empilhar ('([)]' -> True).",
-      "letra_correta": "C", "numero": 2, "status": "produzido", "produzido_em": "2026-11-15", "postado_em": null
+      "letra_correta": "C", "numero": 2, "status": "postado", "produzido_em": "2026-11-15", "postado_em": "2026-11-17"
     },
     {
       "id": "quiz-best-time-stock",
@@ -185,7 +185,7 @@
       "fonte": { "tipo": "python", "nome": "argumento padrão mutável" },
       "dificuldade": "facil",
       "ideia": "def adiciona(item, lista=[]). 2ª chamada devolve [1, 2]. Correção: lista=None.",
-      "letra_correta": null, "numero": 2, "status": "produzido", "produzido_em": "2026-11-15", "postado_em": null
+      "letra_correta": null, "numero": 2, "status": "postado", "produzido_em": "2026-11-15", "postado_em": "2026-11-17"
     },
     {
       "id": "bug-reverse-string",
@@ -307,7 +307,7 @@
       "fonte": { "tipo": "python", "nome": "closure tardia" },
       "dificuldade": "medio",
       "ideia": "fs = [lambda: i for i in range(3)]; print([f() for f in fs]) -> [2, 2, 2].",
-      "letra_correta": "A", "numero": 2, "status": "produzido", "produzido_em": "2026-11-15", "postado_em": null
+      "letra_correta": "A", "numero": 2, "status": "postado", "produzido_em": "2026-11-15", "postado_em": "2026-11-17"
     },
     {
       "id": "saida-mais-igual-lista",
@@ -440,7 +440,7 @@
       "fonte": { "tipo": "leetcode", "numero": 509, "nome": "Fibonacci Number" },
       "dificuldade": "facil",
       "ideia": "fib(32) recursivo contra @lru_cache. Medir de verdade.",
-      "letra_correta": "B", "numero": 2, "status": "produzido", "produzido_em": "2026-11-15", "postado_em": null
+      "letra_correta": "B", "numero": 2, "status": "postado", "produzido_em": "2026-11-15", "postado_em": "2026-11-17"
     },
     {
       "id": "turbo-contains-duplicate",
