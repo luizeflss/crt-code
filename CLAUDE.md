@@ -205,15 +205,17 @@ Abertura e fim:
 | `bug-running-sum` (BUG #01) | bug hunt | — | 65,5 s | sim | postado |
 | `saida-grade-copiada` (SAÍDA #01) | saída misteriosa | B | 65,5 s | sim | postado |
 | `turbo-in-lista-vs-set` (TURBO #01) | antes e depois | D | 65,5 s | sim | postado |
-| `quiz-valid-parentheses` (QUIZ #02) | quiz | C | 68,3 s (estimado) | aguardando WAV | produzido |
-| `bug-default-mutavel` (BUG #02) | bug hunt | — | 69,3 s (estimado) | aguardando WAV | produzido |
-| `saida-lambda-no-loop` (SAÍDA #02) | saída misteriosa | A | 68,1 s (estimado) | aguardando WAV | produzido |
-| `turbo-fib-cache` (TURBO #02) | antes e depois | B | 68,9 s (estimado) | aguardando WAV | produzido |
+| `quiz-valid-parentheses` (QUIZ #02) | quiz | C | 67,8 s | sim | produzido |
+| `bug-default-mutavel` (BUG #02) | bug hunt | — | 67,5 s | sim | produzido |
+| `saida-lambda-no-loop` (SAÍDA #02) | saída misteriosa | A | 65,5 s | sim | produzido |
+| `turbo-fib-cache` (TURBO #02) | antes e depois | B | 67,3 s | sim | produzido |
 
 Notas do lote 2 (2026-11-15):
 - QUIZ #02 usa 7 linhas por opção (o dicionário `par` não cabia junto da pilha em 6). A fonte fica um pouco menor; a folha ficou legível.
 - BUG #02 (argumento padrão mutável): o `--testar` mostra só 1 chamada. Os `CASOS_FIXOS` chamam `pedido("pão")` e `pedido("sal")` antes, então o `pedido("ovo")` da tela é a 3ª chamada com a lista padrão. Use o mesmo truque para bugs que dependem de chamadas anteriores.
 - TURBO #02: `fib(38)` levou 2,87 s com a máquina livre. **Rode o `--medir` sem render em segundo plano**: com 8 processos renderizando, os tempos saem inflados.
+- Narração do lote 2 (2026-11-17): a Aoede leu 4% a 12% mais rápido que a estimativa. Com o navegador e o Discord abertos, rodar folhas e render juntos deu `MemoryError`; renderize sozinho, com `--workers 6`.
+- O `encaixar_narracao.py` agora calcula a Cena 3 como o motor. Antes, na saída misteriosa e no TURBO, ele supunha o resultado na última fala (a lição) e podia aprovar um vídeo que o motor recusava (Cena 3 em 54,8 s, mín. 55,0).
 
 Os vídeos finais estão em `saida/<id>/video_com_narracao.mp4`, fora do git; o conteúdo de `conteudos/` permite refazê-los. Quando o usuário avisar que postou, rode `pauta.py postado <id>`.
 
