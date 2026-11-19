@@ -2978,7 +2978,10 @@ def render_capa(font_path, out):
         meio = len(linhas) * 2.3 * ccw
     else:
         meio = 4 * 60
-    alturas = [92, 56, len(titulo) * 120, 64, meio, 64, 60, 110, 52]
+    # o acento de maiúscula (Ó, Ã, Ú...) sobe além da célula de 120 px e invadia a linha de
+    # cima do título: só a linha com acento ganha folga (sem acento, a capa fica idêntica)
+    folga = [0] + [30 if set(ln) & set("ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÑ") else 0 for ln in titulo[1:]]
+    alturas = [92, 56, len(titulo) * 120 + sum(folga), 64, meio, 64, 60, 110, 52]
     y = H / 2 - sum(alturas) / 2
     # 1) a série numerada em vídeo inverso
     cw = 46.0
@@ -2988,7 +2991,8 @@ def render_capa(font_path, out):
     texto(cw, x, y, tag.replace("[", " ").replace("]", " "), 0)
     y += alturas[0] + alturas[1]
     # 2) o título, grande
-    for ln in titulo:
+    for ln, f in zip(titulo, folga):
+        y += f
         texto(60.0, W / 2 - len(ln) * 30.0, y, ln, BRIGHT)
         y += 120
     y += alturas[3]
