@@ -196,7 +196,7 @@
       "fonte": { "tipo": "leetcode", "numero": 344, "nome": "Reverse String" },
       "dificuldade": "facil",
       "ideia": "s = s[::-1] religa o nome local; quem chamou não vê. Correção: s[:] = s[::-1] ou s.reverse().",
-      "letra_correta": null, "numero": 3, "status": "em_producao", "produzido_em": null, "postado_em": null
+      "letra_correta": null, "numero": 3, "status": "produzido", "produzido_em": "2026-11-19", "postado_em": null
     },
     {
       "id": "bug-running-sum",

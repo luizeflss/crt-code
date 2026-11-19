@@ -18,6 +18,8 @@ O modelo completo é `conteudos/bug-running-sum.py`. Copie a estrutura dele.
 
 ## 1. Escolher o código
 - **3 a 6 linhas no corpo**, além da assinatura, com **≤ 36 caracteres por linha**. A margem ocupa 3 colunas.
+- **Zoom com a margem:** o trecho de cada suspeito e do bug precisa terminar até a **coluna ~31 do código** (3 da margem + coluna do trecho + tamanho + 2 ≤ ~34). Se passar, o zoom corta o começo da linha e a margem (`??`/`ok`/`!!`) fica fora do quadro.
+  - Prefira nomes curtos nas linhas dos suspeitos. No BUG #03, `fileira` cortava o zoom e `row` resolveu.
 - **1 bug real**, numa linha só, que se corrige mudando **só essa linha**.
 - **O suspeito óbvio deve ser inocente.** O espectador vai apostar na linha "estranha" (`out[i - 1]`, `nums[:]`); o culpado é outra (`range(len(out))`). Essa é a graça do formato.
 - Os suspeitos (1 a 3) aparecem na ordem em que a câmera visita. Nunca inclua a linha do bug entre eles.
