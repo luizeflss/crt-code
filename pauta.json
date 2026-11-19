@@ -1,14 +1,14 @@
 {
   "meta": {
     "versao": 1,
-    "atualizado_em": "2026-11-17",
+    "atualizado_em": "2026-11-19",
     "series": {
-      "quiz": { "rotulo": "QUIZ", "proximo_numero": 3 },
-      "bug_hunt": { "rotulo": "BUG", "proximo_numero": 3 },
-      "saida_misteriosa": { "rotulo": "SAÍDA", "proximo_numero": 3 },
-      "antes_depois": { "rotulo": "TURBO", "proximo_numero": 3 }
+      "quiz": { "rotulo": "QUIZ", "proximo_numero": 4 },
+      "bug_hunt": { "rotulo": "BUG", "proximo_numero": 4 },
+      "saida_misteriosa": { "rotulo": "SAÍDA", "proximo_numero": 4 },
+      "antes_depois": { "rotulo": "TURBO", "proximo_numero": 4 }
     },
-    "letras_corretas_usadas": ["B", "C", "A", "D", "C", "A", "B", "D", "C", "A", "B"],
+    "letras_corretas_usadas": ["B", "C", "A", "D", "C", "A", "B", "D", "C", "A", "B", "D", "C", "B"],
     "ja_produzidos_formato_antigo": [
       { "fonte": "LeetCode 242 - Valid Anagram", "formato": "quiz", "letra_correta": "C", "duracao_s": 60 }
     ],
@@ -52,7 +52,7 @@
       "fonte": { "tipo": "leetcode", "numero": 121, "nome": "Best Time to Buy and Sell Stock" },
       "dificuldade": "facil",
       "ideia": "Mínimo corrente + maior lucro. Pegadinhas: max(p) - min(p) ignora a ordem ([5,1] -> 4, esperado 0); lucro inicial negativo; atualizar o mínimo só no fim.",
-      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+      "letra_correta": "D", "numero": 3, "status": "em_producao", "produzido_em": null, "postado_em": null
     },
     {
       "id": "quiz-binary-search",
@@ -196,7 +196,7 @@
       "fonte": { "tipo": "leetcode", "numero": 344, "nome": "Reverse String" },
       "dificuldade": "facil",
       "ideia": "s = s[::-1] religa o nome local; quem chamou não vê. Correção: s[:] = s[::-1] ou s.reverse().",
-      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+      "letra_correta": null, "numero": 3, "status": "em_producao", "produzido_em": null, "postado_em": null
     },
     {
       "id": "bug-running-sum",
@@ -318,7 +318,7 @@
       "fonte": { "tipo": "python", "nome": "alias e +=" },
       "dificuldade": "facil",
       "ideia": "x = [1, 2]; y = x; y += [3]; print(x) -> [1, 2, 3]. Contraste no trace: y = y + [3] não mudaria x.",
-      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+      "letra_correta": "C", "numero": 3, "status": "em_producao", "produzido_em": null, "postado_em": null
     },
     {
       "id": "saida-float",
@@ -451,7 +451,7 @@
       "fonte": { "tipo": "leetcode", "numero": 217, "nome": "Contains Duplicate" },
       "dificuldade": "facil",
       "ideia": "O(n²) com dois laços contra len(set(nums)) != len(nums). Medir com n grande, de verdade.",
-      "letra_correta": null, "numero": null, "status": "pendente", "produzido_em": null, "postado_em": null
+      "letra_correta": "B", "numero": 3, "status": "em_producao", "produzido_em": null, "postado_em": null
     },
     {
       "id": "turbo-two-sum",
