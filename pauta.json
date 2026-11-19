@@ -52,7 +52,7 @@
       "fonte": { "tipo": "leetcode", "numero": 121, "nome": "Best Time to Buy and Sell Stock" },
       "dificuldade": "facil",
       "ideia": "Mínimo corrente + maior lucro. Pegadinhas: max(p) - min(p) ignora a ordem ([5,1] -> 4, esperado 0); lucro inicial negativo; atualizar o mínimo só no fim.",
-      "letra_correta": "D", "numero": 3, "status": "em_producao", "produzido_em": null, "postado_em": null
+      "letra_correta": "D", "numero": 3, "status": "produzido", "produzido_em": "2026-11-19", "postado_em": null
     },
     {
       "id": "quiz-binary-search",
