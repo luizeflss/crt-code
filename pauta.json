@@ -318,7 +318,7 @@
       "fonte": { "tipo": "python", "nome": "alias e +=" },
       "dificuldade": "facil",
       "ideia": "x = [1, 2]; y = x; y += [3]; print(x) -> [1, 2, 3]. Contraste no trace: y = y + [3] não mudaria x.",
-      "letra_correta": "C", "numero": 3, "status": "em_producao", "produzido_em": null, "postado_em": null
+      "letra_correta": "C", "numero": 3, "status": "produzido", "produzido_em": "2026-11-19", "postado_em": null
     },
     {
       "id": "saida-float",
