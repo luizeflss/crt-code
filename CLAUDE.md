@@ -209,6 +209,10 @@ Abertura e fim:
 | `bug-default-mutavel` (BUG #02) | bug hunt | — | 67,5 s | sim | postado |
 | `saida-lambda-no-loop` (SAÍDA #02) | saída misteriosa | A | 65,5 s | sim | postado |
 | `turbo-fib-cache` (TURBO #02) | antes e depois | B | 67,3 s | sim | postado |
+| `quiz-best-time-stock` (QUIZ #03) | quiz | D | 69,0 s (estimada) | não | produzido |
+| `bug-reverse-string` (BUG #03) | bug hunt | — | 68,2 s (estimada) | não | produzido |
+| `saida-mais-igual-lista` (SAÍDA #03) | saída misteriosa | C | 68,75 s (estimada) | não | produzido |
+| `turbo-contains-duplicate` (TURBO #03) | antes e depois | B | 68,3 s (estimada) | não | produzido |
 
 Notas do lote 2 (2026-11-15):
 - QUIZ #02 usa 7 linhas por opção (o dicionário `par` não cabia junto da pilha em 6). A fonte fica um pouco menor; a folha ficou legível.
@@ -216,6 +220,26 @@ Notas do lote 2 (2026-11-15):
 - TURBO #02: `fib(38)` levou 2,87 s com a máquina livre. **Rode o `--medir` sem render em segundo plano**: com 8 processos renderizando, os tempos saem inflados.
 - Narração do lote 2 (2026-11-17): a Aoede leu 4% a 12% mais rápido que a estimativa. Com o navegador e o Discord abertos, rodar folhas e render juntos deu `MemoryError`; renderize sozinho, com `--workers 6`.
 - O `encaixar_narracao.py` agora calcula a Cena 3 como o motor. Antes, na saída misteriosa e no TURBO, ele supunha o resultado na última fala (a lição) e podia aprovar um vídeo que o motor recusava (Cena 3 em 54,8 s, mín. 55,0).
+
+Notas do lote 3 (2026-11-19). Foram 4 vídeos, um de cada formato, a pedido do usuário; a narração ainda não chegou.
+- **QUIZ #03** (LeetCode 121). As 3 erradas são:
+  - A: `min(precos)` da lista inteira, que vende antes de comprar (é o gancho);
+  - B: o lucro sem `max`, que é sobrescrito (`[2,9,1] -> -1`);
+  - C: `menor = p`, que só compara com ontem (`[1,5,9] -> 4`).
+
+  Calcular o lucro antes ou depois de atualizar o menor dá o mesmo resultado: **não** use a troca de ordem como bug.
+- **BUG #03.** A pauta pedia o `s = s[::-1]` do LeetCode 344, mas o `--testar` compara o **valor de retorno**: uma função in-place que devolve None não mostra o bug.
+  - O vídeo usa o mesmo erro na variável do `for` (LeetCode 832, `row = row[::-1]`), e a imagem volta igual.
+  - Com o nome `fileira`, o zoom dos suspeitos cortava a margem `??`; `row` resolveu. A regra está na skill `crt-bug-hunt`.
+- **SAÍDA #03.** `y += [3]` muda a mesma lista e `y = y + [4]` cria outra, então a saída é `[1, 2, 3]`.
+  - Na fala, evite "A B é...": soa como as letras "A, B". Use "B é a pegadinha".
+- **TURBO #03.** 10 mil números sem repetido (o pior caso da versão lenta): 2,98 s contra 0,115 ms, ou 26012x. As faixas vão por década a partir de 10 mil x, e a correta é B.
+- **Capa (motor):**
+  - o acento de maiúscula na 2ª linha do título (Ó, Ã, Ú) invadia a 1ª. A capa já postada da SAÍDA #02 tem o defeito. Agora essa linha ganha 30 px de folga;
+  - a etiqueta "SAÍDA" perdia o acento do Í. Agora a caixa em inverso sobe 22 px quando a etiqueta tem acento.
+
+  Sem acento, a capa fica idêntica. A regressão não cobre a capa e continua idêntica.
+- **Render:** `--workers 6` com 1 processo de stills, `--checar` ou regressão em paralelo rodou sem `MemoryError`, com ~6,6 GB livres. O `--medir` rodou com a máquina parada.
 
 Os vídeos finais estão em `saida/<id>/video_com_narracao.mp4`, fora do git; o conteúdo de `conteudos/` permite refazê-los. Quando o usuário avisar que postou, rode `pauta.py postado <id>`.
 

@@ -451,7 +451,7 @@
       "fonte": { "tipo": "leetcode", "numero": 217, "nome": "Contains Duplicate" },
       "dificuldade": "facil",
       "ideia": "O(n²) com dois laços contra len(set(nums)) != len(nums). Medir com n grande, de verdade.",
-      "letra_correta": "B", "numero": 3, "status": "em_producao", "produzido_em": null, "postado_em": null
+      "letra_correta": "B", "numero": 3, "status": "produzido", "produzido_em": "2026-11-19", "postado_em": null
     },
     {
       "id": "turbo-two-sum",
